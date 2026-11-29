@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CDR SMS Inspector & Studio</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="theme-dark">
+  <div class="app-container">
+    <!-- Header / Navbar -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="logo-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            <path d="M8 9h8"></path>
+            <path d="M8 13h5"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">CDR SMS Inspector</span>
+          <span class="brand-badge">IDE v1.0</span>
+        </div>
+      </div>
+
+      <!-- Quick Action Toolbar -->
+      <div class="header-actions">
+        <button class="btn btn-primary" id="btnLoadSample" title="Загрузить тестовый пример CDR">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+          Пример лога
+        </button>
+        <label class="btn btn-secondary" title="Открыть локальный файл лога">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+          Открыть файл
+          <input type="file" id="fileInput" accept=".log,.txt,.cdr,.csv" style="display:none;">
+        </label>
+        <button class="btn btn-secondary" id="btnSaveFile" title="Сохранить текущий лог">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+          Сохранить
+        </button>
+        <button class="btn btn-ghost" id="btnClearLog" title="Очистить редактор">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+          Очистить
+        </button>
+
+        <div class="divider-vertical"></div>
+
+        <!-- View Mode Switcher -->
+        <div class="view-switch-group">
+          <button class="switch-btn active" id="viewModeSmart" title="Умный редактор с подсветкой полей и разделителями SMS">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+            Подсветка CDR
+          </button>
+          <button class="switch-btn" id="viewModeGrouped" title="Собрать связанные CDR в карточки SMS (Submit + Deliver)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            Сборка в SMS
+            <span class="counter-badge" id="badgeSmsCount">0</span>
+          </button>
+          <button class="switch-btn" id="viewModeGrid" title="Таблица данных со всеми столбцами и сортировкой">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"></path></svg>
+            Таблица
+          </button>
+          <button class="switch-btn" id="viewModeRaw" title="Сырой текстовый редактор">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>
+            Сырой текст
+          </button>
+        </div>
+
+        <div class="divider-vertical"></div>
+
+        <button class="btn btn-icon" id="btnConfigModal" title="Настройка схемы CDR и полей">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        </button>
+
+        <button class="btn btn-icon" id="btnThemeToggle" title="Сменить тему оформления">
+          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Stats and Search Bar -->
+    <div class="metrics-bar">
+      <div class="metric-pill">
+        <span class="metric-label">Всего CDR:</span>
+        <span class="metric-val" id="statTotalCdr">0</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Собрано SMS:</span>
+        <span class="metric-val text-accent" id="statTotalSms">0</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Доставлено (OK):</span>
+        <span class="metric-val text-success" id="statDelivered">0</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Ошибки:</span>
+        <span class="metric-val text-danger" id="statErrors">0</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Уникальных получателей:</span>
+        <span class="metric-val" id="statRecipients">0</span>
+      </div>
+
+      <!-- Live Search / Filter Input -->
+      <div class="search-box">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="text" id="filterInput" placeholder="Поиск по телефону, отправителю, сессии или тексту...">
+        <button id="btnClearFilter" class="btn-clear-search" title="Очистить поиск" style="display:none;">&times;</button>
+      </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="main-workspace">
+      <!-- Left / Center: Editor & Views -->
+      <div class="content-pane" id="contentPane">
+        
+        <!-- View 1: Smart Highlighted Editor with SMS separators -->
+        <div class="view-panel active" id="panelSmart">
+          <div class="smart-editor-container">
+            <div class="legend-bar">
+              <span class="legend-title">Подсветка полей:</span>
+              <span class="legend-chip c-time"><span class="dot"></span> Время</span>
+              <span class="legend-chip c-type"><span class="dot"></span> Тип PDU</span>
+              <span class="legend-chip c-status"><span class="dot"></span> Статус</span>
+              <span class="legend-chip c-source"><span class="dot"></span> Отправитель</span>
+              <span class="legend-chip c-phone"><span class="dot"></span> Получатель</span>
+              <span class="legend-chip c-session"><span class="dot"></span> Session UID</span>
+              <span class="legend-chip c-id"><span class="dot"></span> Seq ID</span>
+              <span class="legend-hint">💡 Наведите курсор на любое поле для подсказки или кликните для инспектора</span>
+            </div>
+            <div class="smart-lines-wrapper" id="smartLinesWrapper">
+              <!-- Rendered lines go here -->
+            </div>
+          </div>
+        </div>
+
+        <!-- View 2: Grouped SMS (Sessions / Conversations) -->
+        <div class="view-panel" id="panelGrouped">
+          <div class="grouped-sessions-header">
+            <div class="grouped-info">
+              <h3>Собранные SMS сообщения</h3>
+              <p>Связанные транзакции (Submit_SM + Delivery Report) объединены по ключу сессии</p>
+            </div>
+            <div class="grouped-actions">
+              <button class="btn btn-secondary btn-sm" id="btnExpandAllSessions">Развернуть все</button>
+              <button class="btn btn-secondary btn-sm" id="btnCollapseAllSessions">Свернуть все</button>
+            </div>
+          </div>
+          <div class="grouped-cards-container" id="groupedCardsContainer">
+            <!-- Grouped cards go here -->
+          </div>
+        </div>
+
+        <!-- View 3: Data Grid Table -->
+        <div class="view-panel" id="panelGrid">
+          <div class="grid-table-container" id="gridTableContainer">
+            <table class="cdr-table" id="cdrTable">
+              <thead id="cdrTableHead">
+                <!-- Dynamic columns from schema -->
+              </thead>
+              <tbody id="cdrTableBody">
+                <!-- Dynamic rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- View 4: Raw Textarea Editor -->
+        <div class="view-panel" id="panelRaw">
+          <div class="raw-editor-container">
+            <div class="raw-editor-header">
+              <span>Редактирование сырого текста CDR лога (изменения сразу отобразятся во всех режимах)</span>
+              <button class="btn btn-primary btn-sm" id="btnApplyRaw">Применить изменения</button>
+            </div>
+            <textarea id="rawTextArea" class="raw-textarea" spellcheck="false" placeholder="Вставьте сюда строки CDR лога..."></textarea>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Panel: Field & SMS Inspector -->
+      <aside class="inspector-sidebar" id="inspectorSidebar">
+        <div class="sidebar-header">
+          <div class="sidebar-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            Инспектор CDR & SMS
+          </div>
+          <button class="btn-icon-small" id="btnCloseInspector" title="Скрыть панель">&times;</button>
+        </div>
+
+        <div class="sidebar-content" id="sidebarContent">
+          <!-- Default placeholder when nothing selected -->
+          <div class="inspector-empty" id="inspectorEmpty">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <h4>Ничего не выбрано</h4>
+            <p>Кликните по любой строке CDR, полю или SMS карточке, чтобы просмотреть полную расшифровку всех параметров</p>
+          </div>
+
+          <!-- Inspector Active Details -->
+          <div class="inspector-details" id="inspectorDetails" style="display:none;">
+            <!-- SMS Summary Card -->
+            <div class="inspector-card sms-card-summary" id="inspectSmsSummary">
+              <!-- Rendered via JS -->
+            </div>
+
+            <!-- Field Focus Card -->
+            <div class="inspector-card field-focus-card" id="inspectFieldFocus">
+              <!-- Rendered via JS -->
+            </div>
+
+            <!-- All Fields Accordion / List -->
+            <div class="inspector-section-title">Все поля записи (<span id="inspectFieldsCount">0</span>)</div>
+            <div class="fields-list" id="inspectFieldsList">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Global Floating Hover Tooltip -->
+    <div class="field-popover" id="fieldPopover">
+      <div class="popover-header">
+        <span class="popover-badge" id="popoverBadge">Поле #0</span>
+        <span class="popover-title" id="popoverTitle">Название</span>
+      </div>
+      <div class="popover-body">
+        <div class="popover-val-row">
+          <span class="popover-val-label">Значение:</span>
+          <code class="popover-val" id="popoverValue">значение</code>
+        </div>
+        <div class="popover-decoded-row" id="popoverDecodedRow">
+          <span class="popover-val-label">Расшифровка:</span>
+          <span class="popover-decoded" id="popoverDecoded">расшифровка</span>
+        </div>
+        <div class="popover-desc" id="popoverDesc">Описание назначения этого поля в CDR</div>
+      </div>
+    </div>
+
+    <!-- Configuration Modal -->
+    <div class="modal-backdrop" id="configModal">
+      <div class="modal-window">
+        <div class="modal-header">
+          <h3>Настройка схемы CDR и словарей</h3>
+          <button class="btn-icon-small" id="btnCloseConfigModal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-subtext">Вы можете изменить названия колонок, описания и соответствия статусов. Настройки сохраняются автоматически.</p>
+          <div class="config-settings-form">
+            <div class="form-row">
+              <label for="cfgDelimiter">Символ разделителя полей:</label>
+              <input type="text" id="cfgDelimiter" value="|" maxlength="3" style="width: 60px; text-align: center;">
+            </div>
+          </div>
+          <div class="config-table-wrapper">
+            <table class="config-table">
+              <thead>
+                <tr>
+                  <th style="width:50px;">Индекс</th>
+                  <th style="width:160px;">Имя поля</th>
+                  <th>Человеческое название</th>
+                  <th>Тип</th>
+                  <th>Описание</th>
+                </tr>
+              </thead>
+              <tbody id="configTableBody">
+                <!-- Fields list -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" id="btnResetConfig">Сбросить по умолчанию</button>
+          <button class="btn btn-primary" id="btnSaveConfig">Сохранить схему</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Status Toast Notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

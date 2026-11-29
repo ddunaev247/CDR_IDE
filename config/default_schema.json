@@ -1,0 +1,300 @@
+{
+  "delimiter": "|",
+  "fields": [
+    {
+      "index": 0,
+      "name": "smsc_id",
+      "label": "SMSC ID / Узел",
+      "desc": "Идентификатор SMS-центра, коммутатора или шлюза",
+      "type": "number",
+      "color": "var(--c-node)"
+    },
+    {
+      "index": 1,
+      "name": "record_id",
+      "label": "ID записи (Seq)",
+      "desc": "Уникальный сквозной номер CDR записи в логе",
+      "type": "number",
+      "color": "var(--c-id)"
+    },
+    {
+      "index": 2,
+      "name": "timestamp",
+      "label": "Штамп времени",
+      "desc": "Время фиксации события (ГГГГММДДЧЧММССммм)",
+      "type": "timestamp",
+      "color": "var(--c-time)"
+    },
+    {
+      "index": 3,
+      "name": "event_type",
+      "label": "Тип события (PDU)",
+      "desc": "Тип CDR записи или SMPP операции",
+      "type": "enum",
+      "color": "var(--c-type)",
+      "mapping": {
+        "1": "DELIVER_SM / DLR (Отчет о доставке абоненту)",
+        "2": "SUBMIT_SM_RESP (Ответ шлюза на запрос)",
+        "3": "DATA_SM (Передача данных)",
+        "4": "QUERY_SM (Запрос статуса)",
+        "5": "CANCEL_SM (Отмена отправки)",
+        "6": "REPLACE_SM (Замена сообщения)",
+        "7": "ENQUIRE_LINK (Проверка связи)",
+        "8": "ALERT_NOTIFICATION (Оповещение)",
+        "23": "SUBMIT_SM (Запрос на отправку SMS от клиента)"
+      }
+    },
+    {
+      "index": 4,
+      "name": "direction",
+      "label": "Направление трафика",
+      "desc": "Направление передачи сообщения",
+      "type": "enum",
+      "color": "var(--c-dir)",
+      "mapping": {
+        "1": "MT (Mobile Terminated — Абоненту)",
+        "2": "MO (Mobile Originated — От абонента)",
+        "0": "Internal / Transit (Транзит)"
+      }
+    },
+    {
+      "index": 5,
+      "name": "account_id",
+      "label": "ID аккаунта/клиента",
+      "desc": "Идентификатор учетной записи поставщика / клиента шлюза",
+      "type": "string",
+      "color": "var(--c-account)"
+    },
+    {
+      "index": 6,
+      "name": "status_code",
+      "label": "Код статуса",
+      "desc": "Статус обработки сообщения или код завершения",
+      "type": "status",
+      "color": "var(--c-status)",
+      "mapping": {
+        "0": "SUCCESS / OK (Принято / Успешно обработано)",
+        "1": "ENROUTE (Передано оператору / В пути)",
+        "2": "DELIVERED (Доставлено на телефон)",
+        "3": "EXPIRED (Истек срок ожидания доставки)",
+        "4": "DELETED (Удалено узлом сети)",
+        "5": "UNDELIVERABLE (Не доставляемо / Ошибка адреса)",
+        "6": "ACCEPTED (Принято в очередь шлюза)",
+        "7": "UNKNOWN (Неизвестный статус)",
+        "8": "DELIVERED / FINAL (Доставлено абоненту / Успех)",
+        "9": "REJECTED (Отклонено сетью)",
+        "10": "INVALID_DEST_ADDR (Неверный номер телефона)",
+        "11": "AUTH_FAILED (Ошибка авторизации клиента)",
+        "69": "THROTTLED (Превышен лимит отправки)",
+        "-1": "SYSTEM_ERROR (Системный сбой)"
+      }
+    },
+    {
+      "index": 7,
+      "name": "ext_msg_id",
+      "label": "SMSC Message ID / Код ошибки",
+      "desc": "Внешний номер сообщения SMSC (SMPP Message ID) или сетевой код ошибки",
+      "type": "string",
+      "color": "var(--c-extid)"
+    },
+    {
+      "index": 8,
+      "name": "source_addr",
+      "label": "Отправитель (Source)",
+      "desc": "Буквенный альфа-номер или номер отправителя SMS",
+      "type": "string",
+      "color": "var(--c-source)"
+    },
+    {
+      "index": 9,
+      "name": "dest_addr",
+      "label": "Получатель (MSISDN)",
+      "desc": "Номер телефона адресата (получателя)",
+      "type": "phone",
+      "color": "var(--c-phone)"
+    },
+    {
+      "index": 10,
+      "name": "protocol_id",
+      "label": "Protocol ID (PID)",
+      "desc": "Идентификатор GSM протокола",
+      "type": "number",
+      "color": "var(--c-muted)"
+    },
+    {
+      "index": 11,
+      "name": "priority",
+      "label": "Приоритет",
+      "desc": "Уровень приоритета SMS",
+      "type": "enum",
+      "color": "var(--c-muted)",
+      "mapping": {
+        "0": "0: Обычный (Normal)",
+        "1": "1: Повышенный (Medium)",
+        "2": "2: Высокий (High)",
+        "3": "3: Критический (Urgent)"
+      }
+    },
+    {
+      "index": 12,
+      "name": "registered_delivery",
+      "label": "Запрос DLR",
+      "desc": "Запрос подтверждения отчета о доставке (Registered Delivery)",
+      "type": "enum",
+      "color": "var(--c-muted)",
+      "mapping": {
+        "0": "0: Без отчета (No receipt)",
+        "1": "1: Требуется DLR (Delivery Receipt requested)"
+      }
+    },
+    {
+      "index": 13,
+      "name": "replace_if_present",
+      "label": "Флаг замены",
+      "desc": "Заменять ли ранее отправленное сообщение с таким же ID",
+      "type": "bool",
+      "color": "var(--c-muted)"
+    },
+    {
+      "index": 14,
+      "name": "data_coding",
+      "label": "Кодировка (DCS)",
+      "desc": "Data Coding Scheme (кодировка текста SMS)",
+      "type": "enum",
+      "color": "var(--c-muted)",
+      "mapping": {
+        "0": "0: GSM 7-bit (Default Alphabet)",
+        "4": "4: 8-bit Binary Data",
+        "8": "8: UCS2 / UTF-16 (Unicode)"
+      }
+    },
+    {
+      "index": 15,
+      "name": "session_id",
+      "label": "Ключ сессии (Correlator ID)",
+      "desc": "Уникальный сквозной идентификатор сессии SMS. Связывает Submit и DLR в одну SMS!",
+      "type": "session",
+      "color": "var(--c-session)"
+    },
+    {
+      "index": 16,
+      "name": "msg_length",
+      "label": "Длина / Сегментов",
+      "desc": "Количество символов / сегментов / байт сообщения",
+      "type": "number",
+      "color": "var(--c-extra)"
+    },
+    {
+      "index": 17,
+      "name": "part_num",
+      "label": "Номер части (Part)",
+      "desc": "Порядковый номер части для составных длинных SMS (0 - одиночное)",
+      "type": "number",
+      "color": "var(--c-extra)"
+    },
+    {
+      "index": 18,
+      "name": "operator_id",
+      "label": "Код сети / Оператора",
+      "desc": "Код сети сотового оператора (MNC/MCC) или шлюза назначения",
+      "type": "number",
+      "color": "var(--c-extra)"
+    },
+    {
+      "index": 19,
+      "name": "route_id",
+      "label": "ID маршрута / Порт",
+      "desc": "Идентификатор исходящего маршрута или сетевого интерфейса",
+      "type": "number",
+      "color": "var(--c-extra)"
+    },
+    {
+      "index": 20,
+      "name": "extra_20",
+      "label": "Служебное поле 20",
+      "desc": "Резервное поле шлюза",
+      "type": "string",
+      "color": "var(--c-muted)"
+    },
+    {
+      "index": 21,
+      "name": "extra_21",
+      "label": "Служебное поле 21",
+      "desc": "Резервное поле шлюза",
+      "type": "string",
+      "color": "var(--c-muted)"
+    },
+    {
+      "index": 22,
+      "name": "extra_22",
+      "label": "Служебное поле 22",
+      "desc": "Резервное поле шлюза",
+      "type": "string",
+      "color": "var(--c-muted)"
+    },
+    {
+      "index": 23,
+      "name": "billing_flag",
+      "label": "Флаг биллинга",
+      "desc": "Признак тарификации / списания",
+      "type": "number",
+      "color": "var(--c-muted)"
+    },
+    {
+      "index": 24,
+      "name": "extra_24",
+      "label": "Служебное поле 24",
+      "desc": "Резервное поле шлюза",
+      "type": "string",
+      "color": "var(--c-muted)"
+    },
+    {
+      "index": 25,
+      "name": "cost",
+      "label": "Стоимость / Тариф",
+      "desc": "Стоимость отправки или тарифная сетка",
+      "type": "number",
+      "color": "var(--c-muted)"
+    },
+    {
+      "index": 26,
+      "name": "extra_26",
+      "label": "Служебное поле 26",
+      "desc": "Резервное поле шлюза",
+      "type": "string",
+      "color": "var(--c-muted)"
+    },
+    {
+      "index": 27,
+      "name": "retries",
+      "label": "Попытки доставки",
+      "desc": "Число повторных попыток доставки (Retry count)",
+      "type": "number",
+      "color": "var(--c-muted)"
+    },
+    {
+      "index": 28,
+      "name": "extra_28",
+      "label": "Служебное поле 28",
+      "desc": "Резервное поле шлюза",
+      "type": "string",
+      "color": "var(--c-muted)"
+    },
+    {
+      "index": 29,
+      "name": "extra_29",
+      "label": "Служебное поле 29",
+      "desc": "Резервное поле шлюза",
+      "type": "string",
+      "color": "var(--c-muted)"
+    },
+    {
+      "index": 30,
+      "name": "term_flag",
+      "label": "Флаг финализации",
+      "desc": "Флаг закрытия сессии (-1 = транзакция завершена)",
+      "type": "number",
+      "color": "var(--c-muted)"
+    }
+  ]
+}
