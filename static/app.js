@@ -796,7 +796,7 @@ function renderSmartView() {
 
   filteredSessions.forEach((session, sIdx) => {
     const sessionBlock = document.createElement("div");
-    sessionBlock.className = "sms-session-block";
+    sessionBlock.className = `sms-session-block status-${session.status}`;
 
     const isOk = session.status === "delivered";
     const statusText = isOk 
@@ -886,15 +886,21 @@ function renderSmartView() {
 }
 
 function getTokenCssClass(formatType, fIdx, val) {
+  const strVal = String(val || "").trim();
   if (formatType === "smsfw") {
     if (fIdx === 0) return "tok-time";
     if (fIdx === 1) return "tok-dir";
     if (fIdx === 2) return "tok-type";
     if (fIdx === 3 || fIdx === 4 || fIdx === 23) return "tok-node";
-    if (fIdx === 5) return "tok-source";
-    if (fIdx === 6 || fIdx === 18 || fIdx === 20) return "tok-phone";
-    if (fIdx === 10 || fIdx === 34) return (val === "0" || val === "" || val === "ffffffff") ? "tok-status-ok" : "tok-status-err";
-    if (fIdx === 12 || fIdx === 13) return "tok-account";
+    if (fIdx === 5 || fIdx === 12) return "tok-source";
+    if (fIdx === 20) return "tok-phone";
+    if (fIdx === 6 || fIdx === 18) return "tok-id";
+    if (fIdx === 10 || fIdx === 11 || fIdx === 34) {
+      if (!strVal || strVal === "0" || strVal === "ffffffff") return "tok-status-ok";
+      return "tok-status-err";
+    }
+    if (fIdx === 13) return "tok-account";
+    if (fIdx === 15) return (strVal === "25" || strVal === "0" || strVal === "") ? "tok-status-ok" : "tok-status-err";
     if (fIdx === 16 || fIdx === 17) return "tok-session";
     if (fIdx === 30) return "tok-id";
     return "tok-muted";
@@ -906,7 +912,9 @@ function getTokenCssClass(formatType, fIdx, val) {
     if (fIdx === 3) return "tok-type";
     if (fIdx === 4) return "tok-dir";
     if (fIdx === 5) return "tok-account";
-    if (fIdx === 6) return (val === "0" || val === "8") ? "tok-status-ok" : "tok-status-err";
+    if (fIdx === 6) {
+      return (strVal === "0" || strVal === "8") ? "tok-status-ok" : "tok-status-err";
+    }
     if (fIdx === 7) return "tok-extid";
     if (fIdx === 8) return "tok-source";
     if (fIdx === 9) return "tok-phone";

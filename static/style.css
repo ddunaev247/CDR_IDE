@@ -7,72 +7,88 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', "Cascadia Code", Consolas, monospace;
 
-  /* Field Semantic Colors */
-  --c-node: #94a3b8;
-  --c-id: #c084fc;
-  --c-time: #38bdf8;
-  --c-type: #34d399;
-  --c-dir: #818cf8;
-  --c-account: #f472b6;
-  --c-status: #4ade80;
+  /* Field Semantic Colors - Balanced, Calm & Ergonomic */
+  --c-node: #64748b;
+  --c-id: #818cf8;
+  --c-time: #94a3b8;
+  --c-type: #7dd3fc;
+  --c-dir: #64748b;
+  --c-account: #94a3b8;
+  --c-status: #34d399;
   --c-status-err: #f87171;
-  --c-extid: #fbbf24;
-  --c-source: #2dd4bf;
-  --c-phone: #fb923c;
-  --c-session: #a78bfa;
-  --c-extra: #94a3b8;
-  --c-muted: #64748b;
-  --c-delim: #334155;
+  --c-extid: #78889b;
+  --c-source: #38bdf8;
+  --c-phone: #fbbf24;
+  --c-session: #a5b4fc;
+  --c-extra: #64748b;
+  --c-muted: #526072;
+  --c-delim: #232f3e;
 }
 
-/* Dark Theme (Default) */
+/* Dark Theme (Default - Soft Eye-Friendly Slate Palette) */
 body.theme-dark {
-  --bg-primary: #0b1120;
-  --bg-secondary: #162032;
-  --bg-tertiary: #1c2b42;
-  --bg-hover: #263852;
-  --bg-active: #2f4565;
-  --bg-code: #070d18;
-  --border-color: #27374d;
-  --border-light: #1c2b42;
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-  --text-dim: #64748b;
+  --bg-primary: #0e131b;
+  --bg-secondary: #141b26;
+  --bg-tertiary: #1a2332;
+  --bg-hover: #222d3e;
+  --bg-active: #2a374c;
+  --bg-code: #0b1017;
+  --border-color: #232e3f;
+  --border-light: #182230;
+  --text-main: #e2e8f0;
+  --text-muted: #8b99ad;
+  --text-dim: #5c6c82;
   --accent: #38bdf8;
-  --accent-glow: rgba(56, 189, 248, 0.25);
-  --success: #22c55e;
+  --accent-glow: rgba(56, 189, 248, 0.18);
+  --success: #10b981;
   --warning: #f59e0b;
-  --danger: #ef4444;
-  --shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
-  --tooltip-bg: #162032;
-  --card-bg: #162032;
-  --card-border: #27374d;
-  --session-border: #4f46e5;
+  --danger: #f43f5e;
+  --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  --tooltip-bg: #141b26;
+  --card-bg: #141b26;
+  --card-border: #232e3f;
+  --session-border: #232e3f;
 }
 
-/* Light Theme */
+/* Light Theme (Soft Neutral Paper Palette) */
 body.theme-light {
-  --bg-primary: #f8fafc;
+  --bg-primary: #f6f8fa;
   --bg-secondary: #ffffff;
-  --bg-tertiary: #f1f5f9;
+  --bg-tertiary: #edf2f7;
   --bg-hover: #e2e8f0;
   --bg-active: #cbd5e1;
-  --bg-code: #fcfdfe;
-  --border-color: #e2e8f0;
-  --border-light: #f1f5f9;
-  --text-main: #0f172a;
-  --text-muted: #475569;
-  --text-dim: #94a3b8;
+  --bg-code: #fbfcfd;
+  --border-color: #d0d7de;
+  --border-light: #e2e8f0;
+  --text-main: #1f2328;
+  --text-muted: #57606a;
+  --text-dim: #8c959f;
   --accent: #0284c7;
   --accent-glow: rgba(2, 132, 199, 0.15);
-  --success: #16a34a;
-  --warning: #d97706;
-  --danger: #dc2626;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #cf222e;
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   --tooltip-bg: #ffffff;
   --card-bg: #ffffff;
-  --card-border: #e2e8f0;
-  --session-border: #818cf8;
+  --card-border: #d0d7de;
+  --session-border: #d0d7de;
+
+  --c-node: #656d76;
+  --c-id: #6366f1;
+  --c-time: #57606a;
+  --c-type: #0284c7;
+  --c-dir: #656d76;
+  --c-account: #475569;
+  --c-status: #15803d;
+  --c-status-err: #cf222e;
+  --c-extid: #656d76;
+  --c-source: #0284c7;
+  --c-phone: #b45309;
+  --c-session: #4f46e5;
+  --c-extra: #656d76;
+  --c-muted: #8c959f;
+  --c-delim: #d0d7de;
 }
 
 * {
@@ -474,10 +490,11 @@ body {
 .legend-chip.c-time .dot { background-color: var(--c-time); }
 .legend-chip.c-type .dot { background-color: var(--c-type); }
 .legend-chip.c-status .dot { background-color: var(--c-status); }
+.legend-chip.c-status-err .dot { background-color: var(--c-status-err); }
 .legend-chip.c-source .dot { background-color: var(--c-source); }
 .legend-chip.c-phone .dot { background-color: var(--c-phone); }
 .legend-chip.c-session .dot { background-color: var(--c-session); }
-.legend-chip.c-id .dot { background-color: var(--c-id); }
+.legend-chip.c-muted .dot { background-color: var(--c-muted); }
 
 .legend-hint {
   margin-left: auto;
@@ -543,30 +560,45 @@ body {
 
 /* SMS Session Container in Smart View */
 .sms-session-block {
-  margin-bottom: 14px;
-  background-color: rgba(22, 32, 50, 0.5);
-  border: 1px solid var(--session-border);
-  border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-  transition: border-color 0.15s;
+  margin-bottom: 12px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-left: 3.5px solid var(--text-dim);
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  transition: border-color 0.15s, background-color 0.15s;
   width: max-content;
   min-width: 100%;
   overflow: visible;
 }
 
+.sms-session-block.status-delivered {
+  border-left-color: var(--success);
+}
+
+.sms-session-block.status-error {
+  border-left-color: var(--danger);
+  background-color: rgba(244, 63, 94, 0.03);
+}
+
+.sms-session-block.status-accepted {
+  border-left-color: var(--accent);
+}
+
 body.theme-light .sms-session-block {
   background-color: #ffffff;
-  border-color: #c7d2fe;
+  border-color: var(--border-color);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
 }
 
 .sms-session-block:hover {
-  border-color: var(--accent);
+  border-color: rgba(56, 189, 248, 0.4);
 }
 
 .sms-session-header {
-  background-color: rgba(99, 102, 241, 0.14);
-  border-bottom: 1px solid rgba(99, 102, 241, 0.25);
-  padding: 7px 14px;
+  background-color: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+  padding: 6px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -578,6 +610,10 @@ body.theme-light .sms-session-block {
   box-sizing: border-box;
 }
 
+body.theme-light .sms-session-header {
+  background-color: #f1f5f9;
+}
+
 .session-hdr-left {
   display: flex;
   align-items: center;
@@ -585,13 +621,14 @@ body.theme-light .sms-session-block {
 }
 
 .session-badge {
-  background: #4f46e5;
-  color: #fff;
-  font-weight: 700;
-  font-size: 10.5px;
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--accent);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  font-weight: 600;
+  font-size: 11px;
   padding: 2px 7px;
   border-radius: 4px;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.3px;
 }
 
 .session-route {
@@ -601,6 +638,7 @@ body.theme-light .sms-session-block {
 
 .session-arrow {
   color: var(--text-dim);
+  font-size: 11px;
 }
 
 .session-hdr-right {
@@ -618,12 +656,14 @@ body.theme-light .sms-session-block {
   font-weight: 600;
 }
 .session-status-tag.ok {
-  background-color: rgba(34, 197, 94, 0.2);
-  color: #4ade80;
+  background-color: rgba(16, 185, 129, 0.12);
+  color: var(--success);
+  border: 1px solid rgba(16, 185, 129, 0.25);
 }
 .session-status-tag.err {
-  background-color: rgba(239, 68, 68, 0.2);
-  color: #f87171;
+  background-color: rgba(244, 63, 94, 0.12);
+  color: var(--danger);
+  border: 1px solid rgba(244, 63, 94, 0.25);
 }
 
 /* Individual CDR Line */
@@ -631,7 +671,7 @@ body.theme-light .sms-session-block {
   display: flex;
   align-items: baseline;
   padding: 5px 12px;
-  border-bottom: 1px solid rgba(255,255,255,0.03);
+  border-bottom: 1px solid var(--border-light);
   white-space: nowrap;
   cursor: pointer;
   transition: background 0.1s;
@@ -669,31 +709,36 @@ body.theme-light .sms-session-block {
 }
 
 .line-pdu-badge {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 3px;
-  margin-right: 10px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1.5px 6px;
+  border-radius: 4px;
+  margin-right: 8px;
   flex-shrink: 0;
   position: sticky;
   left: 44px;
   z-index: 2;
+  letter-spacing: 0.3px;
 }
 .line-pdu-badge.submit {
-  background: rgba(52, 211, 153, 0.2);
-  color: #34d399;
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.22);
 }
 .line-pdu-badge.deliver {
-  background: rgba(56, 189, 248, 0.2);
-  color: #38bdf8;
+  background: rgba(16, 185, 129, 0.12);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.22);
 }
 .line-pdu-badge.sri {
-  background: rgba(167, 139, 250, 0.2);
-  color: #c084fc;
+  background: rgba(129, 140, 248, 0.12);
+  color: #c7d2fe;
+  border: 1px solid rgba(129, 140, 248, 0.22);
 }
 .line-pdu-badge.mt_fsm {
-  background: rgba(251, 146, 60, 0.2);
-  color: #fb923c;
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde68a;
+  border: 1px solid rgba(245, 158, 11, 0.22);
 }
 
 .line-tokens {
@@ -705,36 +750,57 @@ body.theme-light .sms-session-block {
 
 .f-token {
   padding: 2px 5px;
-  border-radius: 4px;
+  border-radius: 3px;
   cursor: pointer;
   transition: all 0.1s;
   display: inline-block;
 }
 .f-token:hover {
-  background-color: rgba(255,255,255,0.18);
-  outline: 1px dashed var(--accent);
+  background-color: var(--bg-hover);
+  outline: 1px solid rgba(56, 189, 248, 0.35);
 }
 
 .pipe-delim {
   color: var(--c-delim);
-  padding: 0 3px;
-  font-weight: 700;
+  padding: 0 2.5px;
+  font-weight: 400;
   user-select: none;
+  opacity: 0.85;
 }
 
-/* Token Color Mapping */
+/* Token Color Mapping - Hierarchical & Ergonomic */
 .tok-node { color: var(--c-node); }
 .tok-id { color: var(--c-id); }
-.tok-time { color: var(--c-time); font-weight: 500; }
-.tok-type { color: var(--c-type); font-weight: 600; }
+.tok-time { color: var(--c-time); font-weight: 400; }
+.tok-type { color: var(--c-type); font-weight: 500; }
 .tok-dir { color: var(--c-dir); }
 .tok-account { color: var(--c-account); }
-.tok-status-ok { color: var(--c-status); font-weight: 600; }
-.tok-status-err { color: var(--c-status-err); font-weight: 600; }
+.tok-status-ok { 
+  color: var(--c-status); 
+  font-weight: 600; 
+}
+.tok-status-err { 
+  color: var(--c-status-err); 
+  font-weight: 700; 
+  background-color: rgba(244, 63, 94, 0.14);
+  border: 1px solid rgba(244, 63, 94, 0.28);
+  border-radius: 3px;
+  padding: 0 4px;
+}
 .tok-extid { color: var(--c-extid); }
-.tok-source { color: var(--c-source); font-weight: 600; }
-.tok-phone { color: var(--c-phone); font-weight: 600; }
-.tok-session { color: var(--c-session); }
+.tok-source { 
+  color: var(--c-source); 
+  font-weight: 600; 
+}
+.tok-phone { 
+  color: var(--c-phone); 
+  font-weight: 600; 
+  letter-spacing: 0.2px;
+}
+.tok-session { 
+  color: var(--c-session); 
+  opacity: 0.9;
+}
 .tok-extra { color: var(--c-extra); }
 .tok-muted { color: var(--c-muted); }
 
@@ -1117,8 +1183,8 @@ body.theme-light .sms-session-block {
   font-size: 12px;
 }
 .field-decoded-text {
-  color: #34d399;
-  font-size: 11px;
+  color: var(--c-status);
+  font-size: 11.5px;
   margin-top: 2px;
   font-weight: 500;
 }
@@ -1187,7 +1253,7 @@ body.theme-light .sms-session-block {
 }
 .popover-decoded {
   font-weight: 600;
-  color: #34d399;
+  color: var(--c-status);
   font-size: 12px;
 }
 .popover-desc {
