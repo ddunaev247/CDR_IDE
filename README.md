@@ -48,7 +48,7 @@
 - **Всплывающие подсказки:** при наведении курсора на любое поле всплывает карточка с номером поля, названием, описанием и декодированным значением.
 - **Полная база кодов ошибок:**
   * **SMPP v3.4 Error Codes** (все коды спецификации и gist jestan): `ESME_ROK`, `ESME_RTHROTTLED`, `ESME_RMSGQFUL`, `ESME_RINVDSTADR` и др.
-  * **GSM MAP / SMS Delivery Codes** (из стандартов и Confluence life:): `1: Unknown subscriber`, `5: Unidentified subscriber`, `9: Illegal subscriber`, `13: Call barred`, `27/36: Absent subscriber`, `31: Subscriber busy`, `32: Delivery failure`, `34: System failure`, `4109: SFE MSISDN queue full`, `8217: SMS expired`, `4367: SS7 link failure` и др.
+  * **GSM MAP / SMS Delivery Codes** (из стандартов): `1: Unknown subscriber`, `5: Unidentified subscriber`, `9: Illegal subscriber`, `13: Call barred`, `27/36: Absent subscriber`, `31: Subscriber busy`, `32: Delivery failure`, `34: System failure`, `4109: SFE MSISDN queue full`, `8217: SMS expired`, `4367: SS7 link failure` и др.
 - Модальное окно справочника с быстрым поиском по кодам ошибок.
 
 ### 4. Режимы работы
