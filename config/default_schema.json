@@ -1,300 +1,166 @@
 {
   "delimiter": "|",
-  "fields": [
-    {
-      "index": 0,
-      "name": "smsc_id",
-      "label": "SMSC ID / Узел",
-      "desc": "Идентификатор SMS-центра, коммутатора или шлюза",
-      "type": "number",
-      "color": "var(--c-node)"
+  "smpp_errors": {
+    "0": { "code": "ESME_ROK", "name": "Успешно (No Error)", "desc": "Запрос успешно принят и обработан." },
+    "1": { "code": "ESME_RINVMSGLEN", "name": "Недопустимая длина сообщения (Message Length is invalid)", "desc": "Превышена или неверно указана длина поля short_message/payload." },
+    "2": { "code": "ESME_RINVCMDLEN", "name": "Недопустимая длина команды (Command Length is invalid)", "desc": "Длина команды в заголовке PDU не соответствует формату." },
+    "3": { "code": "ESME_RINVCMDID", "name": "Недопустимый ID команды (Invalid Command ID)", "desc": "Команда не поддерживается или не распознана SMS-центром." },
+    "4": { "code": "ESME_RINVBNDSTS", "name": "Неверный статус сессии (Incorrect BIND Status)", "desc": "Команда вызвана в неподходящем состоянии сессии (напр. отправка до bind)." },
+    "5": { "code": "ESME_RALYBND", "name": "Уже авторизован (ESME Already in Bound State)", "desc": "Повторная попытка BIND при активной сессии." },
+    "6": { "code": "ESME_RINVPRTFLG", "name": "Неверный флаг приоритета (Invalid Priority Flag)", "desc": "Значение приоритета вне допустимого диапазона (0-3)." },
+    "7": { "code": "ESME_RINVREGDLVFLG", "name": "Неверный флаг отчета о доставке (Invalid Registered Delivery Flag)", "desc": "Недопустимое значение в поле registered_delivery." },
+    "8": { "code": "ESME_RSYSERR", "name": "Системная ошибка (System Error)", "desc": "Внутренний сбой на стороне SMS-центра / шлюза." },
+    "10": { "code": "ESME_RINVSRCADR", "name": "Неверный адрес отправителя (Invalid Source Address)", "desc": "Формат или значение source_addr не соответствует правилам маршрутизации." },
+    "11": { "code": "ESME_RINVDSTADR", "name": "Неверный адрес получателя (Invalid Dest Addr)", "desc": "Номер получателя destination_addr некорректен или отсутствует в плане нумерации." },
+    "12": { "code": "ESME_RINVMSGID", "name": "Недопустимый ID сообщения (Message ID is invalid)", "desc": "Указанный message_id не найден на SMSC для query/cancel/replace." },
+    "13": { "code": "ESME_RBINDFAIL", "name": "Ошибка авторизации сессии (Bind Failed)", "desc": "Отказ в установлении сессии BIND со стороны SMSC." },
+    "14": { "code": "ESME_RINVPASWD", "name": "Неверный пароль (Invalid Password)", "desc": "Неверный пароль учетной записи при bind_transmitter/receiver." },
+    "15": { "code": "ESME_RINVSYSID", "name": "Неверный System ID (Invalid System ID)", "desc": "Имя учетной записи system_id не зарегистрировано на шлюзе." },
+    "17": { "code": "ESME_RCANCELFAIL", "name": "Сбой отмены сообщения (Cancel SM Failed)", "desc": "Не удалось отменить отправку запланированного сообщения." },
+    "19": { "code": "ESME_RREPLACEFAIL", "name": "Сбой замены сообщения (Replace SM Failed)", "desc": "Не удалось заменить ранее отправленное сообщение." },
+    "20": { "code": "ESME_RMSGQFUL", "name": "Очередь сообщений переполнена (Message Queue Full)", "desc": "Буфер сообщений SMSC переполнен, отправка временно невозможна." },
+    "21": { "code": "ESME_RINVSERTYP", "name": "Недопустимый тип сервиса (Invalid Service Type)", "desc": "Указанный service_type не поддерживается." },
+    "51": { "code": "ESME_RINVNUMDESTS", "name": "Недопустимое количество адресатов (Invalid number of destinations)", "desc": "Число получателей в submit_multi превышает лимит." },
+    "52": { "code": "ESME_RINVDLNAME", "name": "Недопустимое имя списка рассылки (Invalid Distribution List name)", "desc": "Список рассылки не существует или недоступен." },
+    "64": { "code": "ESME_RINVDESTFLAG", "name": "Недопустимый флаг адресата (Destination flag is invalid)", "desc": "Ошибочный флаг типа адреса в submit_multi." },
+    "66": { "code": "ESME_RINVSUBREP", "name": "Ошибка отправки с заменой (Invalid 'submit with replace')", "desc": "Запрос submit_sm с флагом replace_if_present отклонен." },
+    "67": { "code": "ESME_RINVESMCLASS", "name": "Недопустимый esm_class (Invalid esm_class field data)", "desc": "Неверные битовые флаги типа сообщения или режима." },
+    "68": { "code": "ESME_RCNTSUBDL", "name": "Запрещена отправка в список рассылки (Cannot Submit to Distribution List)", "desc": "Недостаточно прав для рассылки по списку." },
+    "69": { "code": "ESME_RSUBMITFAIL", "name": "Сбой отправки (submit_sm failed)", "desc": "Общий сбой обработки сообщения при отправке." },
+    "72": { "code": "ESME_RINVSRCTON", "name": "Неверный TON отправителя (Invalid Source address TON)", "desc": "Недопустимый Type of Number для адреса источника." },
+    "73": { "code": "ESME_RINVSRCNPI", "name": "Неверный NPI отправителя (Invalid Source address NPI)", "desc": "Недопустимый Numbering Plan Indicator для адреса источника." },
+    "80": { "code": "ESME_RINVDSTTON", "name": "Неверный TON получателя (Invalid Destination address TON)", "desc": "Недопустимый Type of Number для номера абонента." },
+    "81": { "code": "ESME_RINVDSTNPI", "name": "Неверный NPI получателя (Invalid Destination address NPI)", "desc": "Недопустимый Numbering Plan Indicator для номера абонента." },
+    "83": { "code": "ESME_RINVSYSTYP", "name": "Недопустимый system_type (Invalid system_type field)", "desc": "Тип системы не зарегистрирован в профиле шлюза." },
+    "84": { "code": "ESME_RINVREPFLAG", "name": "Неверный флаг replace_if_present", "desc": "Недопустимое значение флага замены." },
+    "85": { "code": "ESME_RINVNUMMSGS", "name": "Недопустимое число сообщений (Invalid number of messages)", "desc": "Ошибочное значение количества сообщений." },
+    "88": { "code": "ESME_RTHROTTLED", "name": "Превышен лимит отправки / Троттлинг (Throttling error)", "desc": "Превышена разрешенная скорость отправки сообщений (TPS)." },
+    "97": { "code": "ESME_RINVSCHED", "name": "Неверное время отложенной доставки (Invalid Scheduled Delivery Time)", "desc": "Некорректный формат времени schedule_delivery_time." },
+    "98": { "code": "ESME_RINVEXPIRY", "name": "Неверный срок жизни (Invalid message validity period)", "desc": "Некорректный формат периода валидности validity_period." },
+    "99": { "code": "ESME_RINVDFTMSGID", "name": "Шаблон не найден (Predefined Message Invalid or Not Found)", "desc": "Номер предустановленного шаблона sm_default_msg_id не найден." },
+    "100": { "code": "ESME_RX_T_APPN", "name": "Временная ошибка приложения ESME (Temporary App Error)", "desc": "ESME Receiver временно не может принять сообщение." },
+    "101": { "code": "ESME_RX_P_APPN", "name": "Постоянная ошибка приложения ESME (Permanent App Error)", "desc": "ESME Receiver окончательно отклонил сообщение." },
+    "102": { "code": "ESME_RX_R_APPN", "name": "Отказ от приема сообщения (Reject Message Error)", "desc": "Сообщение отклонено приемником ESME." },
+    "103": { "code": "ESME_RQUERYFAIL", "name": "Сбой запроса статуса (query_sm request failed)", "desc": "Не удалось получить информацию о статусе сообщения." },
+    "192": { "code": "ESME_RINVOPTPARSTREAM", "name": "Ошибка в optional параметрах (Error in optional part of PDU)", "desc": "Нарушен формат TLV в блоке дополнительных параметров." },
+    "193": { "code": "ESME_ROPTPARNOTALLWD", "name": "Параметр не разрешен (Optional Parameter not allowed)", "desc": "TLV параметр недопустим для данного типа PDU." },
+    "194": { "code": "ESME_RINVPARLEN", "name": "Неверная длина параметра (Invalid Parameter Length)", "desc": "Длина TLV параметра не соответствует спецификации." },
+    "195": { "code": "ESME_RMISSINGOPTPARAM", "name": "Отсутствует обязательный optional параметр", "desc": "Ожидаемый TLV параметр не был передан." },
+    "196": { "code": "ESME_RINVOPTPARAMVAL", "name": "Недопустимое значение optional параметра", "desc": "Значение поля внутри TLV некорректно." },
+    "254": { "code": "ESME_RDELIVERYFAILURE", "name": "Сбой доставки сообщения (Delivery Failure)", "desc": "Ошибка доставки сообщения конечному абоненту." },
+    "255": { "code": "ESME_RUNKNOWNERR", "name": "Неизвестная ошибка (Unknown Error)", "desc": "Не классифицированная ошибка обработки SMPP." }
+  },
+  "gsm_map_errors": {
+    "0": "Успешно / Без ошибок (OK)",
+    "1": "Неизвестный абонент (Unknown subscriber)",
+    "3": "Невозможно тарифицировать сообщение (Can not charge message)",
+    "5": "Неидентифицированный абонент (Unidentified subscriber)",
+    "8": "Доставлено абоненту (Delivered to terminal)",
+    "9": "Нелегитимный абонент (Illegal Subscriber)",
+    "11": "Услуга не подключена абоненту (Teleservice not provisioned)",
+    "12": "Недопустимое оборудование / IMEI (Illegal equipment)",
+    "13": "Доставка запрещена / Вызовы заблокированы (Call barred)",
+    "21": "Услуга не поддерживается (Facility not supported)",
+    "25": "Разрешено политикой безопасности / Пропуск (Pass / Allow)",
+    "27": "Абонент временно отсутствует (Absent Subscriber for SM)",
+    "28": "Абонент недоступен в сети (Absent Subscriber)",
+    "31": "Абонент занят другим сеансом MT-SMS (Subscriber busy for MT-SMS)",
+    "32": "Сбой доставки сообщения (SM Delivery failure)",
+    "33": "Системный сбой узла связи (System failure)",
+    "34": "Сбой сигнальной подсистемы (System failure)",
+    "36": "Абонент выключен или вне зоны (Absent Subscriber for SM)",
+    "169": "Ссылка на составную SMS (Concatenation reference TP-MR: 169)",
+    "4104": "Ошибка маршрутизации сети (Routing error)",
+    "4107": "Направление недоступно (Destination unreachable)",
+    "4109": "Очередь SMS на номер абонента переполнена (SFE MSISDN queue is full)",
+    "4352": "Таймаут попытки доставки (Delivery attempt timeout)",
+    "4363": "Сетевое ограничение маршрутизации (Operator routing limitation)",
+    "4367": "Сбой канала SS7 MSC (SS7 MSC link failure)",
+    "8217": "Истек срок хранения SMS в очереди (SMS expired)",
+    "8219": "Окончательный таймаут доставки (Final delivery timeout)",
+    "12294": "Абонент не активен в HLR (HLR inactive/absent subscriber)",
+    "6:195": "Таймаут шлюза оператора связи (Operator gateway timeout)",
+    "6:192": "Обрыв сессии с SMSC (SMSC connection/routing error)",
+    "ffffffff": "Ошибки сети отсутствуют (No network error)"
+  },
+  "profiles": {
+    "msgw": {
+      "name": "MSGW (Message Gateway CDR)",
+      "desc": "Логи шлюза сообщений (iPay, Alfa-SMS, транзитный SMPP шлюз)",
+      "fields": [
+        { "index": 0, "name": "smsc_id", "label": "SMSC ID / Узел", "desc": "Идентификатор SMS-центра или коммутатора", "type": "number", "badge": "node" },
+        { "index": 1, "name": "record_id", "label": "ID записи (Seq)", "desc": "Уникальный порядковый номер CDR в логе", "type": "number", "badge": "id" },
+        { "index": 2, "name": "timestamp", "label": "Время транзакции", "desc": "Штамп времени (ГГГГММДДЧЧММССммм)", "type": "timestamp_compact", "badge": "time" },
+        { "index": 3, "name": "event_type", "label": "Тип события (PDU)", "desc": "23: SUBMIT_SM (Запрос отправки), 1: DELIVER_SM / DLR (Отчет о доставке)", "type": "enum", "badge": "type" },
+        { "index": 4, "name": "direction", "label": "Направление", "desc": "1: MT (Mobile Terminated — Абоненту), 2: MO (Mobile Originated — От абонента)", "type": "enum", "badge": "dir" },
+        { "index": 5, "name": "account_id", "label": "ID аккаунта/клиента", "desc": "Идентификатор учетной записи в шлюзе", "type": "string", "badge": "account" },
+        { "index": 6, "name": "status_code", "label": "Код статуса", "desc": "0: Успех/Принято, 8: Доставлено абоненту", "type": "status", "badge": "status" },
+        { "index": 7, "name": "ext_msg_id", "label": "SMSC Msg ID / Ошибка", "desc": "Внешний ID сообщения SMSC или код ошибки сети", "type": "string", "badge": "extid" },
+        { "index": 8, "name": "source_addr", "label": "Отправитель (Source)", "desc": "Альфа-имя, короткий номер или источник SMS", "type": "string", "badge": "source" },
+        { "index": 9, "name": "dest_addr", "label": "Получатель (MSISDN)", "desc": "Номер телефона абонента-получателя", "type": "phone", "badge": "phone" },
+        { "index": 10, "name": "pid", "label": "Protocol ID (PID)", "desc": "Идентификатор GSM протокола", "type": "number" },
+        { "index": 11, "name": "priority", "label": "Приоритет", "desc": "Уровень приоритета SMS (0=Normal, 1=High, 2=Urgent)", "type": "number" },
+        { "index": 12, "name": "registered_delivery", "label": "Запрос DLR", "desc": "Флаг требования отчета о доставке (0=Нет, 1=Да)", "type": "enum" },
+        { "index": 13, "name": "replace_if_present", "label": "Флаг замены", "desc": "Заменять ли сообщение с таким же ID (0=Нет, 1=Да)", "type": "bool" },
+        { "index": 14, "name": "data_coding", "label": "Кодировка (DCS)", "desc": "0: GSM 7-bit, 8: UCS2/Unicode, 4: 8-bit Binary", "type": "enum" },
+        { "index": 15, "name": "session_id", "label": "Ключ сессии (Correlator)", "desc": "Уникальный UUID/хеш сессии SMS. Связывает Submit и Deliver в одну цепочку!", "type": "session", "badge": "session" },
+        { "index": 16, "name": "msg_length", "label": "Длина / Сегменты", "desc": "Длина текста сообщения или размер сегментов", "type": "number" },
+        { "index": 17, "name": "part_num", "label": "Номер части (Part)", "desc": "Порядковый номер части для длинных склеенных SMS (0 - одиночное)", "type": "number" },
+        { "index": 18, "name": "operator_id", "label": "Код сети / MNC", "desc": "Идентификатор сотового оператора (напр. 102)", "type": "number" },
+        { "index": 19, "name": "route_id", "label": "ID маршрута / Порт", "desc": "Идентификатор исходящего маршрута или порта", "type": "number" },
+        { "index": 20, "name": "extra_20", "label": "Поле 20", "desc": "Служебный параметр", "type": "string" },
+        { "index": 21, "name": "extra_21", "label": "Поле 21", "desc": "Служебный параметр", "type": "string" },
+        { "index": 22, "name": "extra_22", "label": "Поле 22", "desc": "Служебный параметр", "type": "string" },
+        { "index": 23, "name": "billing_flag", "label": "Биллинг", "desc": "Флаг тарификации", "type": "number" },
+        { "index": 24, "name": "extra_24", "label": "Поле 24", "desc": "Служебный параметр", "type": "string" },
+        { "index": 25, "name": "cost", "label": "Тариф", "desc": "Стоимость отправки или тарифная сетка", "type": "number" },
+        { "index": 26, "name": "extra_26", "label": "Поле 26", "desc": "Служебный параметр", "type": "string" },
+        { "index": 27, "name": "retries", "label": "Попытки", "desc": "Число повторных попыток доставки", "type": "number" },
+        { "index": 28, "name": "extra_28", "label": "Поле 28", "desc": "Служебный параметр", "type": "string" },
+        { "index": 29, "name": "extra_29", "label": "Поле 29", "desc": "Служебный параметр", "type": "string" },
+        { "index": 30, "name": "term_flag", "label": "Завершение", "desc": "Флаг закрытия сессии (-1 = транзакция завершена)", "type": "number" }
+      ]
     },
-    {
-      "index": 1,
-      "name": "record_id",
-      "label": "ID записи (Seq)",
-      "desc": "Уникальный сквозной номер CDR записи в логе",
-      "type": "number",
-      "color": "var(--c-id)"
-    },
-    {
-      "index": 2,
-      "name": "timestamp",
-      "label": "Штамп времени",
-      "desc": "Время фиксации события (ГГГГММДДЧЧММССммм)",
-      "type": "timestamp",
-      "color": "var(--c-time)"
-    },
-    {
-      "index": 3,
-      "name": "event_type",
-      "label": "Тип события (PDU)",
-      "desc": "Тип CDR записи или SMPP операции",
-      "type": "enum",
-      "color": "var(--c-type)",
-      "mapping": {
-        "1": "DELIVER_SM / DLR (Отчет о доставке абоненту)",
-        "2": "SUBMIT_SM_RESP (Ответ шлюза на запрос)",
-        "3": "DATA_SM (Передача данных)",
-        "4": "QUERY_SM (Запрос статуса)",
-        "5": "CANCEL_SM (Отмена отправки)",
-        "6": "REPLACE_SM (Замена сообщения)",
-        "7": "ENQUIRE_LINK (Проверка связи)",
-        "8": "ALERT_NOTIFICATION (Оповещение)",
-        "23": "SUBMIT_SM (Запрос на отправку SMS от клиента)"
-      }
-    },
-    {
-      "index": 4,
-      "name": "direction",
-      "label": "Направление трафика",
-      "desc": "Направление передачи сообщения",
-      "type": "enum",
-      "color": "var(--c-dir)",
-      "mapping": {
-        "1": "MT (Mobile Terminated — Абоненту)",
-        "2": "MO (Mobile Originated — От абонента)",
-        "0": "Internal / Transit (Транзит)"
-      }
-    },
-    {
-      "index": 5,
-      "name": "account_id",
-      "label": "ID аккаунта/клиента",
-      "desc": "Идентификатор учетной записи поставщика / клиента шлюза",
-      "type": "string",
-      "color": "var(--c-account)"
-    },
-    {
-      "index": 6,
-      "name": "status_code",
-      "label": "Код статуса",
-      "desc": "Статус обработки сообщения или код завершения",
-      "type": "status",
-      "color": "var(--c-status)",
-      "mapping": {
-        "0": "SUCCESS / OK (Принято / Успешно обработано)",
-        "1": "ENROUTE (Передано оператору / В пути)",
-        "2": "DELIVERED (Доставлено на телефон)",
-        "3": "EXPIRED (Истек срок ожидания доставки)",
-        "4": "DELETED (Удалено узлом сети)",
-        "5": "UNDELIVERABLE (Не доставляемо / Ошибка адреса)",
-        "6": "ACCEPTED (Принято в очередь шлюза)",
-        "7": "UNKNOWN (Неизвестный статус)",
-        "8": "DELIVERED / FINAL (Доставлено абоненту / Успех)",
-        "9": "REJECTED (Отклонено сетью)",
-        "10": "INVALID_DEST_ADDR (Неверный номер телефона)",
-        "11": "AUTH_FAILED (Ошибка авторизации клиента)",
-        "69": "THROTTLED (Превышен лимит отправки)",
-        "-1": "SYSTEM_ERROR (Системный сбой)"
-      }
-    },
-    {
-      "index": 7,
-      "name": "ext_msg_id",
-      "label": "SMSC Message ID / Код ошибки",
-      "desc": "Внешний номер сообщения SMSC (SMPP Message ID) или сетевой код ошибки",
-      "type": "string",
-      "color": "var(--c-extid)"
-    },
-    {
-      "index": 8,
-      "name": "source_addr",
-      "label": "Отправитель (Source)",
-      "desc": "Буквенный альфа-номер или номер отправителя SMS",
-      "type": "string",
-      "color": "var(--c-source)"
-    },
-    {
-      "index": 9,
-      "name": "dest_addr",
-      "label": "Получатель (MSISDN)",
-      "desc": "Номер телефона адресата (получателя)",
-      "type": "phone",
-      "color": "var(--c-phone)"
-    },
-    {
-      "index": 10,
-      "name": "protocol_id",
-      "label": "Protocol ID (PID)",
-      "desc": "Идентификатор GSM протокола",
-      "type": "number",
-      "color": "var(--c-muted)"
-    },
-    {
-      "index": 11,
-      "name": "priority",
-      "label": "Приоритет",
-      "desc": "Уровень приоритета SMS",
-      "type": "enum",
-      "color": "var(--c-muted)",
-      "mapping": {
-        "0": "0: Обычный (Normal)",
-        "1": "1: Повышенный (Medium)",
-        "2": "2: Высокий (High)",
-        "3": "3: Критический (Urgent)"
-      }
-    },
-    {
-      "index": 12,
-      "name": "registered_delivery",
-      "label": "Запрос DLR",
-      "desc": "Запрос подтверждения отчета о доставке (Registered Delivery)",
-      "type": "enum",
-      "color": "var(--c-muted)",
-      "mapping": {
-        "0": "0: Без отчета (No receipt)",
-        "1": "1: Требуется DLR (Delivery Receipt requested)"
-      }
-    },
-    {
-      "index": 13,
-      "name": "replace_if_present",
-      "label": "Флаг замены",
-      "desc": "Заменять ли ранее отправленное сообщение с таким же ID",
-      "type": "bool",
-      "color": "var(--c-muted)"
-    },
-    {
-      "index": 14,
-      "name": "data_coding",
-      "label": "Кодировка (DCS)",
-      "desc": "Data Coding Scheme (кодировка текста SMS)",
-      "type": "enum",
-      "color": "var(--c-muted)",
-      "mapping": {
-        "0": "0: GSM 7-bit (Default Alphabet)",
-        "4": "4: 8-bit Binary Data",
-        "8": "8: UCS2 / UTF-16 (Unicode)"
-      }
-    },
-    {
-      "index": 15,
-      "name": "session_id",
-      "label": "Ключ сессии (Correlator ID)",
-      "desc": "Уникальный сквозной идентификатор сессии SMS. Связывает Submit и DLR в одну SMS!",
-      "type": "session",
-      "color": "var(--c-session)"
-    },
-    {
-      "index": 16,
-      "name": "msg_length",
-      "label": "Длина / Сегментов",
-      "desc": "Количество символов / сегментов / байт сообщения",
-      "type": "number",
-      "color": "var(--c-extra)"
-    },
-    {
-      "index": 17,
-      "name": "part_num",
-      "label": "Номер части (Part)",
-      "desc": "Порядковый номер части для составных длинных SMS (0 - одиночное)",
-      "type": "number",
-      "color": "var(--c-extra)"
-    },
-    {
-      "index": 18,
-      "name": "operator_id",
-      "label": "Код сети / Оператора",
-      "desc": "Код сети сотового оператора (MNC/MCC) или шлюза назначения",
-      "type": "number",
-      "color": "var(--c-extra)"
-    },
-    {
-      "index": 19,
-      "name": "route_id",
-      "label": "ID маршрута / Порт",
-      "desc": "Идентификатор исходящего маршрута или сетевого интерфейса",
-      "type": "number",
-      "color": "var(--c-extra)"
-    },
-    {
-      "index": 20,
-      "name": "extra_20",
-      "label": "Служебное поле 20",
-      "desc": "Резервное поле шлюза",
-      "type": "string",
-      "color": "var(--c-muted)"
-    },
-    {
-      "index": 21,
-      "name": "extra_21",
-      "label": "Служебное поле 21",
-      "desc": "Резервное поле шлюза",
-      "type": "string",
-      "color": "var(--c-muted)"
-    },
-    {
-      "index": 22,
-      "name": "extra_22",
-      "label": "Служебное поле 22",
-      "desc": "Резервное поле шлюза",
-      "type": "string",
-      "color": "var(--c-muted)"
-    },
-    {
-      "index": 23,
-      "name": "billing_flag",
-      "label": "Флаг биллинга",
-      "desc": "Признак тарификации / списания",
-      "type": "number",
-      "color": "var(--c-muted)"
-    },
-    {
-      "index": 24,
-      "name": "extra_24",
-      "label": "Служебное поле 24",
-      "desc": "Резервное поле шлюза",
-      "type": "string",
-      "color": "var(--c-muted)"
-    },
-    {
-      "index": 25,
-      "name": "cost",
-      "label": "Стоимость / Тариф",
-      "desc": "Стоимость отправки или тарифная сетка",
-      "type": "number",
-      "color": "var(--c-muted)"
-    },
-    {
-      "index": 26,
-      "name": "extra_26",
-      "label": "Служебное поле 26",
-      "desc": "Резервное поле шлюза",
-      "type": "string",
-      "color": "var(--c-muted)"
-    },
-    {
-      "index": 27,
-      "name": "retries",
-      "label": "Попытки доставки",
-      "desc": "Число повторных попыток доставки (Retry count)",
-      "type": "number",
-      "color": "var(--c-muted)"
-    },
-    {
-      "index": 28,
-      "name": "extra_28",
-      "label": "Служебное поле 28",
-      "desc": "Резервное поле шлюза",
-      "type": "string",
-      "color": "var(--c-muted)"
-    },
-    {
-      "index": 29,
-      "name": "extra_29",
-      "label": "Служебное поле 29",
-      "desc": "Резервное поле шлюза",
-      "type": "string",
-      "color": "var(--c-muted)"
-    },
-    {
-      "index": 30,
-      "name": "term_flag",
-      "label": "Флаг финализации",
-      "desc": "Флаг закрытия сессии (-1 = транзакция завершена)",
-      "type": "number",
-      "color": "var(--c-muted)"
+    "smsfw": {
+      "name": "SMSFW (SMS Firewall / Router CDR)",
+      "desc": "Логи сигнального SMS Firewall (SRI, MT_FSM, MO_FSM, фильтрация SS7/MAP)",
+      "fields": [
+        { "index": 0, "name": "timestamp", "label": "Время события", "desc": "Штамп времени фиксации (ГГГГ-ММ-ДД ЧЧ:ММ:СС.ммм)", "type": "timestamp_iso", "badge": "time" },
+        { "index": 1, "name": "direction", "label": "Направление", "desc": "OUT: Исходящее к абоненту/сети, IN: Входящее на узел", "type": "enum", "badge": "dir" },
+        { "index": 2, "name": "operation", "label": "MAP Операция", "desc": "SRI: Запрос маршрутизации (Send Routing Info), MT_FSM: Доставка абоненту (Forward SM)", "type": "enum", "badge": "type" },
+        { "index": 3, "name": "calling_gt", "label": "Calling GT / SMSC", "desc": "Global Title отправителя или SMS-центра", "type": "phone", "badge": "node" },
+        { "index": 4, "name": "called_gt", "label": "Called GT / MSC", "desc": "Global Title узла назначения (HLR в SRI, MSC/VLR в MT_FSM)", "type": "phone", "badge": "node" },
+        { "index": 5, "name": "source_addr", "label": "Отправитель (Source)", "desc": "MSISDN или адрес инициатора сообщения", "type": "phone", "badge": "source" },
+        { "index": 6, "name": "dest_or_imsi", "label": "Цель / IMSI", "desc": "Номер получателя (в SRI) или IMSI абонента (в MT_FSM)", "type": "string", "badge": "phone" },
+        { "index": 7, "name": "dialog_seq", "label": "Шаг диалога / Попытка", "desc": "Порядковый номер сообщения в TCAP диалоге", "type": "number" },
+        { "index": 8, "name": "attributes", "label": "Параметры", "desc": "Атрибуты сообщения и заголовки", "type": "string" },
+        { "index": 9, "name": "f9_res", "label": "Резерв 9", "desc": "Служебное поле", "type": "string" },
+        { "index": 10, "name": "result_code", "label": "Код результата", "desc": "0: Успех, ненулевые значения: код ошибки", "type": "status", "badge": "status" },
+        { "index": 11, "name": "cause_code", "label": "Код причины (Cause)", "desc": "Диагностический код причины ошибки", "type": "status" },
+        { "index": 12, "name": "network_domain", "label": "Домен / Оператор", "desc": "Имя партнерской сети (напр. life.by)", "type": "string", "badge": "account" },
+        { "index": 13, "name": "network_type", "label": "Тип сети", "desc": "HPLMN: Домашняя сеть, VPLMN: Роуминг, Unknown", "type": "string", "badge": "account" },
+        { "index": 14, "name": "extra_info", "label": "Инфо", "desc": "Дополнительная информация правила", "type": "string" },
+        { "index": 15, "name": "rule_id", "label": "Правило Firewall", "desc": "Идентификатор сработавшего правила или код фильтра", "type": "number" },
+        { "index": 16, "name": "orig_dialog_id", "label": "Orig Dialog TID", "desc": "TCAP Transaction ID инициатора сессии", "type": "session", "badge": "session" },
+        { "index": 17, "name": "dest_dialog_id", "label": "Dest Dialog TID", "desc": "TCAP Transaction ID ответной стороны", "type": "session", "badge": "session" },
+        { "index": 18, "name": "imsi", "label": "IMSI Абонента", "desc": "Международный идентификатор SIM-карты получателя (MCC+MNC+MSIN)", "type": "imsi", "badge": "phone" },
+        { "index": 19, "name": "f19_res", "label": "Резерв 19", "desc": "Служебное поле", "type": "string" },
+        { "index": 20, "name": "dest_msisdn", "label": "Получатель (MSISDN)", "desc": "Реальный телефонный номер абонента-получателя SMS", "type": "phone", "badge": "phone" },
+        { "index": 21, "name": "f21_res", "label": "Резерв 21", "desc": "Служебное поле", "type": "string" },
+        { "index": 22, "name": "f22_res", "label": "Резерв 22", "desc": "Служебное поле", "type": "string" },
+        { "index": 23, "name": "smsc_gt", "label": "SMSC GT", "desc": "Адрес SMS-центра (Global Title)", "type": "phone" },
+        { "index": 24, "name": "pid", "label": "Protocol ID (PID)", "desc": "Идентификатор GSM протокола", "type": "number" },
+        { "index": 25, "name": "dcs", "label": "Кодировка (DCS)", "desc": "Data Coding Scheme кодировка текста", "type": "enum" },
+        { "index": 26, "name": "f26_res", "label": "Резерв 26", "desc": "Служебное поле", "type": "string" },
+        { "index": 27, "name": "priority", "label": "Приоритет", "desc": "Приоритет сообщения", "type": "number" },
+        { "index": 28, "name": "f28_res", "label": "Резерв 28", "desc": "Служебное поле", "type": "string" },
+        { "index": 29, "name": "f29_res", "label": "Резерв 29", "desc": "Служебное поле", "type": "string" },
+        { "index": 30, "name": "tp_mr", "label": "Ref ID (TP-MR)", "desc": "Идентификатор склейки составных длинных SMS", "type": "number", "badge": "id" },
+        { "index": 31, "name": "total_parts", "label": "Всего частей", "desc": "Общее количество фрагментов составной SMS", "type": "number" },
+        { "index": 32, "name": "part_num", "label": "Номер части (Part)", "desc": "Порядковый номер части сообщения", "type": "number" },
+        { "index": 33, "name": "net_ref", "label": "Network Ref / Error", "desc": "Сетевой идентификатор транзакции или код ошибки", "type": "string" },
+        { "index": 34, "name": "final_code", "label": "Код статуса", "desc": "Итоговый результат операции (0 = Успех)", "type": "status", "badge": "status" }
+      ]
     }
-  ]
+  }
 }

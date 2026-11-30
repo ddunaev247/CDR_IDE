@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CDR SMS Inspector & Studio</title>
+  <title>CDR SMS Inspector & Studio (MSGW & SMSFW)</title>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,44 +23,60 @@
         </div>
         <div class="brand-text">
           <span class="brand-title">CDR SMS Inspector</span>
-          <span class="brand-badge">IDE v1.0</span>
+          <span class="brand-badge">MSGW & SMSFW</span>
         </div>
       </div>
 
       <!-- Quick Action Toolbar -->
       <div class="header-actions">
-        <button class="btn btn-primary" id="btnLoadSample" title="Загрузить тестовый пример CDR">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-          Пример лога
-        </button>
-        <label class="btn btn-secondary" title="Открыть локальный файл лога">
+        <!-- Log Profile Selector -->
+        <div class="profile-select-wrapper" title="Формат структуры лога (автоопределение или принудительно)">
+          <label for="selectProfile">Формат:</label>
+          <select id="selectProfile" class="profile-select">
+            <option value="auto">⚡ Автоопределение (MSGW / SMSFW)</option>
+            <option value="msgw">MSGW (Message Gateway)</option>
+            <option value="smsfw">SMSFW (SMS Firewall)</option>
+          </select>
+        </div>
+
+        <div class="divider-vertical"></div>
+
+        <label class="btn btn-primary" title="Открыть локальный файл лога">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
           Открыть файл
           <input type="file" id="fileInput" accept=".log,.txt,.cdr,.csv" style="display:none;">
         </label>
-        <button class="btn btn-secondary" id="btnSaveFile" title="Сохранить текущий лог">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-          Сохранить
+
+        <button class="btn btn-secondary" id="btnPasteBuffer" title="Вставить текст лога из буфера обмена (Ctrl+V)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+          Вставить
         </button>
-        <button class="btn btn-ghost" id="btnClearLog" title="Очистить редактор">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-          Очистить
+
+        <button class="btn btn-secondary" id="btnSaveFile" title="Экспортировать текущий лог в файл (без сохранения на сервере)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          Экспорт
+        </button>
+
+        <!-- Secure In-Memory Clear Button -->
+        <button class="btn btn-danger-ghost" id="btnClearLog" title="Полностью удалить все данные из оперативной памяти (Privacy / Zero retention)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          Очистить память
         </button>
 
         <div class="divider-vertical"></div>
 
         <!-- View Mode Switcher -->
         <div class="view-switch-group">
-          <button class="switch-btn active" id="viewModeSmart" title="Умный редактор с подсветкой полей и разделителями SMS">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          <button class="switch-btn active" id="viewModeSmart" title="Редактор с расширенной подсветкой и разделителями SMS">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
             Подсветка CDR
           </button>
-          <button class="switch-btn" id="viewModeGrouped" title="Собрать связанные CDR в карточки SMS (Submit + Deliver)">
+          <button class="switch-btn" id="viewModeGrouped" title="Собрать связанные CDR в одну SMS (Submit + Deliver или SRI + MT_FSM)">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
             Сборка в SMS
             <span class="counter-badge" id="badgeSmsCount">0</span>
           </button>
-          <button class="switch-btn" id="viewModeGrid" title="Таблица данных со всеми столбцами и сортировкой">
+          <button class="switch-btn" id="viewModeGrid" title="Табличный вид со столбцами и сортировкой">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"></path></svg>
             Таблица
           </button>
@@ -72,7 +88,7 @@
 
         <div class="divider-vertical"></div>
 
-        <button class="btn btn-icon" id="btnConfigModal" title="Настройка схемы CDR и полей">
+        <button class="btn btn-icon" id="btnConfigModal" title="Справочник кодов SMPP & GSM MAP и настройка схемы">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
         </button>
 
@@ -82,7 +98,7 @@
       </div>
     </header>
 
-    <!-- Stats and Search Bar -->
+    <!-- Metrics and Search Bar -->
     <div class="metrics-bar">
       <div class="metric-pill">
         <span class="metric-label">Всего CDR:</span>
@@ -93,7 +109,7 @@
         <span class="metric-val text-accent" id="statTotalSms">0</span>
       </div>
       <div class="metric-pill">
-        <span class="metric-label">Доставлено (OK):</span>
+        <span class="metric-label">Успешно:</span>
         <span class="metric-val text-success" id="statDelivered">0</span>
       </div>
       <div class="metric-pill">
@@ -101,14 +117,19 @@
         <span class="metric-val text-danger" id="statErrors">0</span>
       </div>
       <div class="metric-pill">
-        <span class="metric-label">Уникальных получателей:</span>
+        <span class="metric-label">Уникальных номеров:</span>
         <span class="metric-val" id="statRecipients">0</span>
+      </div>
+
+      <div class="security-privacy-tag" title="Данные обрабатываются только в оперативной памяти браузера и нигде не сохраняются">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+        RAM-Only Privacy
       </div>
 
       <!-- Live Search / Filter Input -->
       <div class="search-box">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-        <input type="text" id="filterInput" placeholder="Поиск по телефону, отправителю, сессии или тексту...">
+        <input type="text" id="filterInput" placeholder="Поиск по номеру, IMSI, отправителю, сессии или коду...">
         <button id="btnClearFilter" class="btn-clear-search" title="Очистить поиск" style="display:none;">&times;</button>
       </div>
     </div>
@@ -124,16 +145,17 @@
             <div class="legend-bar">
               <span class="legend-title">Подсветка полей:</span>
               <span class="legend-chip c-time"><span class="dot"></span> Время</span>
-              <span class="legend-chip c-type"><span class="dot"></span> Тип PDU</span>
+              <span class="legend-chip c-type"><span class="dot"></span> Тип / MAP PDU</span>
               <span class="legend-chip c-status"><span class="dot"></span> Статус</span>
               <span class="legend-chip c-source"><span class="dot"></span> Отправитель</span>
-              <span class="legend-chip c-phone"><span class="dot"></span> Получатель</span>
-              <span class="legend-chip c-session"><span class="dot"></span> Session UID</span>
-              <span class="legend-chip c-id"><span class="dot"></span> Seq ID</span>
-              <span class="legend-hint">💡 Наведите курсор на любое поле для подсказки или кликните для инспектора</span>
+              <span class="legend-chip c-phone"><span class="dot"></span> Получатель / IMSI</span>
+              <span class="legend-chip c-session"><span class="dot"></span> Session UID / Dialog ID</span>
+              <span class="legend-chip c-id"><span class="dot"></span> Seq / TP-MR Ref</span>
+              <span class="legend-hint">💡 Наведите курсор на поле для подсказки с расшифровкой кодов</span>
             </div>
+            
             <div class="smart-lines-wrapper" id="smartLinesWrapper">
-              <!-- Rendered lines go here -->
+              <!-- Rendered lines or Empty State -->
             </div>
           </div>
         </div>
@@ -143,7 +165,7 @@
           <div class="grouped-sessions-header">
             <div class="grouped-info">
               <h3>Собранные SMS сообщения</h3>
-              <p>Связанные транзакции (Submit_SM + Delivery Report) объединены по ключу сессии</p>
+              <p>Транзакции объединены по сквозному идентификатору (MSGW: Submit + DLR / SMSFW: SRI + сегменты MT_FSM)</p>
             </div>
             <div class="grouped-actions">
               <button class="btn btn-secondary btn-sm" id="btnExpandAllSessions">Развернуть все</button>
@@ -160,7 +182,7 @@
           <div class="grid-table-container" id="gridTableContainer">
             <table class="cdr-table" id="cdrTable">
               <thead id="cdrTableHead">
-                <!-- Dynamic columns from schema -->
+                <!-- Dynamic columns from active schema -->
               </thead>
               <tbody id="cdrTableBody">
                 <!-- Dynamic rows -->
@@ -173,10 +195,10 @@
         <div class="view-panel" id="panelRaw">
           <div class="raw-editor-container">
             <div class="raw-editor-header">
-              <span>Редактирование сырого текста CDR лога (изменения сразу отобразятся во всех режимах)</span>
+              <span>Редактирование сырого текста CDR лога (изменения отображаются во всех режимах без сохранения на диск)</span>
               <button class="btn btn-primary btn-sm" id="btnApplyRaw">Применить изменения</button>
             </div>
-            <textarea id="rawTextArea" class="raw-textarea" spellcheck="false" placeholder="Вставьте сюда строки CDR лога..."></textarea>
+            <textarea id="rawTextArea" class="raw-textarea" spellcheck="false" placeholder="Вставьте сюда строки CDR логов MSGW или SMSFW..."></textarea>
           </div>
         </div>
 
@@ -197,7 +219,7 @@
           <div class="inspector-empty" id="inspectorEmpty">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             <h4>Ничего не выбрано</h4>
-            <p>Кликните по любой строке CDR, полю или SMS карточке, чтобы просмотреть полную расшифровку всех параметров</p>
+            <p>Кликните по любой строке CDR, полю или SMS карточке, чтобы просмотреть подробный разбор параметров и расшифровку кодов ошибок</p>
           </div>
 
           <!-- Inspector Active Details -->
@@ -241,41 +263,66 @@
       </div>
     </div>
 
-    <!-- Configuration Modal -->
+    <!-- Reference and Configuration Modal -->
     <div class="modal-backdrop" id="configModal">
       <div class="modal-window">
         <div class="modal-header">
-          <h3>Настройка схемы CDR и словарей</h3>
+          <h3>Справочник кодов SMPP & GSM MAP и схемы полей</h3>
           <button class="btn-icon-small" id="btnCloseConfigModal">&times;</button>
         </div>
         <div class="modal-body">
-          <p class="modal-subtext">Вы можете изменить названия колонок, описания и соответствия статусов. Настройки сохраняются автоматически.</p>
-          <div class="config-settings-form">
-            <div class="form-row">
-              <label for="cfgDelimiter">Символ разделителя полей:</label>
-              <input type="text" id="cfgDelimiter" value="|" maxlength="3" style="width: 60px; text-align: center;">
+          <div class="modal-tabs">
+            <button class="modal-tab-btn active" id="tabBtnErrors">Справочник ошибок и статусов</button>
+            <button class="modal-tab-btn" id="tabBtnSchema">Настройка полей</button>
+          </div>
+
+          <!-- Errors Tab -->
+          <div class="modal-tab-pane active" id="tabPaneErrors">
+            <div class="ref-search-box">
+              <input type="text" id="refFilterInput" placeholder="Поиск по коду ошибки (напр. 8217, 36, 13, ESME_ROK)...">
+            </div>
+            <div class="ref-tables-container">
+              <h4 style="margin: 10px 0 6px 0; color:var(--accent);">Коды ошибок сети GSM MAP / SMS Delivery (life:) / Confluence:</h4>
+              <table class="config-table" id="gsmErrorsTable">
+                <thead><tr><th style="width:100px;">Код</th><th>Расшифровка и описание причины</th></tr></thead>
+                <tbody></tbody>
+              </table>
+
+              <h4 style="margin: 16px 0 6px 0; color:var(--accent);">Коды статусов SMPP v3.4 (jestan gist / SMPP Spec):</h4>
+              <table class="config-table" id="smppErrorsTable">
+                <thead><tr><th style="width:70px;">Dec</th><th style="width:160px;">SMPP Символ</th><th>Описание</th></tr></thead>
+                <tbody></tbody>
+              </table>
             </div>
           </div>
-          <div class="config-table-wrapper">
-            <table class="config-table">
-              <thead>
-                <tr>
-                  <th style="width:50px;">Индекс</th>
-                  <th style="width:160px;">Имя поля</th>
-                  <th>Человеческое название</th>
-                  <th>Тип</th>
-                  <th>Описание</th>
-                </tr>
-              </thead>
-              <tbody id="configTableBody">
-                <!-- Fields list -->
-              </tbody>
-            </table>
+
+          <!-- Schema Tab -->
+          <div class="modal-tab-pane" id="tabPaneSchema">
+            <div class="config-settings-form">
+              <div class="form-row">
+                <label for="cfgDelimiter">Разделитель полей:</label>
+                <input type="text" id="cfgDelimiter" value="|" maxlength="3" style="width: 50px; text-align: center;">
+              </div>
+            </div>
+            <div class="config-table-wrapper">
+              <table class="config-table">
+                <thead>
+                  <tr>
+                    <th style="width:50px;">#</th>
+                    <th style="width:140px;">Ключ</th>
+                    <th>Название</th>
+                    <th>Тип</th>
+                    <th>Описание</th>
+                  </tr>
+                </thead>
+                <tbody id="configTableBody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-ghost" id="btnResetConfig">Сбросить по умолчанию</button>
-          <button class="btn btn-primary" id="btnSaveConfig">Сохранить схему</button>
+          <button class="btn btn-ghost" id="btnResetConfig">Сбросить схему</button>
+          <button class="btn btn-primary" id="btnSaveConfig">Сохранить</button>
         </div>
       </div>
     </div>

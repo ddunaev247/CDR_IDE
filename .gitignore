@@ -1,3 +1,4 @@
+# Python artifacts
 __pycache__/
 *.pyc
 *.pyo
@@ -8,5 +9,11 @@ ENV/
 env/
 .idea/
 .vscode/
+
+# Security: Never commit any CDR logs, samples or exported data
+*.log
+*.cdr
+*.txt
+*.csv
 config/user_schema.json
-exported_cdr.log
+exported_*
