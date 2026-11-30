@@ -525,6 +525,13 @@ body {
   letter-spacing: -0.2px;
 }
 
+.smart-lines-track {
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 100%;
+}
+
 /* Empty State Box */
 .empty-state-box {
   display: flex;
@@ -567,8 +574,8 @@ body {
   border-radius: 6px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.2);
   transition: border-color 0.15s, background-color 0.15s;
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
   overflow: visible;
 }
 
@@ -617,7 +624,8 @@ body.theme-light .sms-session-header {
 .session-hdr-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .session-badge {
@@ -644,9 +652,12 @@ body.theme-light .sms-session-header {
 .session-hdr-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   color: var(--text-dim);
   font-size: 11.5px;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: 12px;
 }
 
 .session-status-tag {
@@ -675,8 +686,8 @@ body.theme-light .sms-session-header {
   white-space: nowrap;
   cursor: pointer;
   transition: background 0.1s;
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
 }
 .cdr-row-line:last-child {
   border-bottom: none;
@@ -749,7 +760,7 @@ body.theme-light .sms-session-header {
 }
 
 .f-token {
-  padding: 2px 5px;
+  padding: 1px 4px;
   border-radius: 3px;
   cursor: pointer;
   transition: all 0.1s;
@@ -760,12 +771,33 @@ body.theme-light .sms-session-header {
   outline: 1px solid rgba(56, 189, 248, 0.35);
 }
 
+.f-token.tok-empty {
+  padding: 0;
+  width: 2px;
+  min-width: 2px;
+  display: inline-block;
+  opacity: 0.35;
+}
+.f-token.tok-empty:hover {
+  width: auto;
+  min-width: 14px;
+  padding: 0 3px;
+  background-color: var(--bg-hover);
+  outline: 1px dashed var(--accent);
+  opacity: 1;
+}
+.f-token.tok-empty:hover::before {
+  content: "—";
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
 .pipe-delim {
   color: var(--c-delim);
-  padding: 0 2.5px;
+  padding: 0 1.5px;
   font-weight: 400;
   user-select: none;
-  opacity: 0.85;
+  opacity: 0.7;
 }
 
 /* Token Color Mapping - Hierarchical & Ergonomic */

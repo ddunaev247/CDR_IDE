@@ -354,6 +354,8 @@ function parseCdrText() {
   const rawLines = gRawText.split(/\r?\n/);
   
   const sessionMap = new Map();
+  const pendingSmsfwSri = new Map();
+  const activeSmsfwSessions = new Map();
 
   rawLines.forEach((lineStr, lineIdx) => {
     let trimmed = lineStr.trim();
@@ -475,10 +477,34 @@ function parseCdrText() {
     // Grouping into SMS Session
     let groupKey = "";
     if (formatType === "smsfw") {
-      // SMSFW grouping: destination MSISDN + IMSI + TP-MR (or Dialog TID)
       const phoneKey = lineObj.destAddr || lineObj.imsi || "unknown";
-      const refKey = lineObj.tpMr ? `ref_${lineObj.tpMr}` : (lineObj.sessionId || "dialog");
-      groupKey = `smsfw_${phoneKey}_${refKey}`;
+      const lineTime = lineObj.parsedDate ? lineObj.parsedDate.getTime() : 0;
+
+      if (lineObj.operation === "SRI") {
+        // SRI starts a new SMSFW session
+        groupKey = `smsfw_${lineObj.lineIndex}_${phoneKey}`;
+        pendingSmsfwSri.set(phoneKey, { sessionKey: groupKey, time: lineTime });
+        activeSmsfwSessions.set(phoneKey, { sessionKey: groupKey, time: lineTime, tpMr: "" });
+      } else if (lineObj.operation.includes("MT_FSM")) {
+        const pendingSri = pendingSmsfwSri.get(phoneKey);
+        const activeSess = activeSmsfwSessions.get(phoneKey);
+
+        if (pendingSri && Math.abs(lineTime - pendingSri.time) <= 120000) {
+          groupKey = pendingSri.sessionKey;
+          activeSmsfwSessions.set(phoneKey, { sessionKey: groupKey, time: lineTime, tpMr: lineObj.tpMr });
+          if (lineObj.partNum === lineObj.totalParts) {
+            pendingSmsfwSri.delete(phoneKey);
+          }
+        } else if (activeSess && (activeSess.tpMr === lineObj.tpMr || !activeSess.tpMr) && Math.abs(lineTime - activeSess.time) <= 120000) {
+          groupKey = activeSess.sessionKey;
+          activeSess.time = lineTime;
+        } else {
+          groupKey = lineObj.tpMr ? `smsfw_${phoneKey}_ref_${lineObj.tpMr}` : `smsfw_${lineObj.lineIndex}_${phoneKey}`;
+          activeSmsfwSessions.set(phoneKey, { sessionKey: groupKey, time: lineTime, tpMr: lineObj.tpMr });
+        }
+      } else {
+        groupKey = `smsfw_${lineObj.lineIndex}_${phoneKey}`;
+      }
     } else {
       // MSGW grouping: sessionId or source+dest+window
       groupKey = lineObj.sessionId && lineObj.sessionId !== "-" 
@@ -794,6 +820,9 @@ function renderSmartView() {
     return;
   }
 
+  const track = document.createElement("div");
+  track.className = "smart-lines-track";
+
   filteredSessions.forEach((session, sIdx) => {
     const sessionBlock = document.createElement("div");
     sessionBlock.className = `sms-session-block status-${session.status}`;
@@ -808,6 +837,7 @@ function renderSmartView() {
     header.innerHTML = `
       <div class="session-hdr-left">
         <span class="session-badge">SMS #${sIdx + 1} (${session.formatType.toUpperCase()})</span>
+        <span class="session-status-tag ${isOk ? 'ok' : 'err'}">${statusText}</span>
         <span class="session-route">${escapeHtml(session.sourceAddr)} <span class="session-arrow">➔</span> ${escapeHtml(formatPhoneNumber(session.destAddr))}</span>
         ${session.imsi ? `<span style="color:var(--text-dim); font-size:11px;">[IMSI: ${session.imsi}]</span>` : ''}
         ${session.tpMr ? `<span style="color:var(--c-id); font-size:11px;">[TP-MR: ${session.tpMr}]</span>` : ''}
@@ -815,7 +845,6 @@ function renderSmartView() {
       <div class="session-hdr-right">
         <span>🕒 ${session.startTime || ''}</span>
         ${session.durationMs ? `<span>⏱ ${session.durationMs} мс</span>` : ''}
-        <span class="session-status-tag ${isOk ? 'ok' : 'err'}">${statusText}</span>
       </div>
     `;
     sessionBlock.appendChild(header);
@@ -854,9 +883,10 @@ function renderSmartView() {
           tokensContainer.appendChild(delim);
         }
 
+        const isEmpty = !val || String(val).trim() === "";
         const tokenSpan = document.createElement("span");
-        tokenSpan.className = `f-token ${getTokenCssClass(lineObj.formatType, fIdx, val)}`;
-        tokenSpan.textContent = val || " ";
+        tokenSpan.className = `f-token ${isEmpty ? 'tok-empty' : getTokenCssClass(lineObj.formatType, fIdx, val)}`;
+        tokenSpan.textContent = isEmpty ? "" : val;
         tokenSpan.dataset.fieldIdx = fIdx;
         tokenSpan.dataset.value = val;
         tokenSpan.dataset.lineIdx = lineObj.lineIndex;
@@ -881,8 +911,10 @@ function renderSmartView() {
       sessionBlock.appendChild(row);
     });
 
-    elSmartLinesWrapper.appendChild(sessionBlock);
+    track.appendChild(sessionBlock);
   });
+
+  elSmartLinesWrapper.appendChild(track);
 }
 
 function getTokenCssClass(formatType, fIdx, val) {
