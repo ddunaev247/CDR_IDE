@@ -1,4 +1,5 @@
-# CDR SMS Inspector & Studio (MSGW & SMSFW) https://ddunaev247.github.io/CDR_IDE/
+# CDR SMS Inspector & Studio (MSGW & SMSFW)
+url: https://ddunaev247.github.io/CDR_IDE/
 
 Специализированная среда (IDE) и текстовый блокнот-анализатор для просмотра, анализа, подсветки полей, разделения и сборки CDR логов SMS-шлюзов (**MSGW**) и сигнальных экранов (**SMSFW / SMS Firewall**).
 
