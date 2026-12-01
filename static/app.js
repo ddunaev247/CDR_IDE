@@ -5,6 +5,7 @@
 
 // Global State (In-Memory Only)
 let gConfig = null;
+let gHasBackendApi = false;
 let gActiveProfileKey = "auto"; // auto | msgw | smsfw
 let gRawText = "";
 let gParsedLines = [];
@@ -97,24 +98,57 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 // Privacy & Zero Retention Enforcement
 function setupPrivacyZeroRetention() {
+  // Never preserve query params or hashes in URL history
+  if (window.location.search || window.location.hash) {
+    try {
+      window.history.replaceState(null, "", window.location.pathname);
+    } catch (_) {}
+  }
+
   window.addEventListener("beforeunload", () => {
     clearInMemoryData(false);
   });
   window.addEventListener("pagehide", () => {
     clearInMemoryData(false);
   });
+  window.addEventListener("unload", () => {
+    clearInMemoryData(false);
+  });
+  // Defeat Back/Forward Cache (bfcache) restoration
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) {
+      clearInMemoryData(false);
+    }
+  });
 }
 
 function clearInMemoryData(showNotification = true) {
   gRawText = "";
+  gParsedLines.length = 0;
+  gGroupedSessions.length = 0;
   gParsedLines = [];
   gGroupedSessions = [];
   gSelectedLineIdx = null;
   gFocusedFieldIdx = null;
+  gSearchQuery = "";
 
   if (elRawTextArea) elRawTextArea.value = "";
   if (elFilterInput) elFilterInput.value = "";
-  gSearchQuery = "";
+  if (elRefFilterInput) elRefFilterInput.value = "";
+  if (elFileInput) elFileInput.value = "";
+  if (elBtnClearFilter) elBtnClearFilter.style.display = "none";
+
+  if (elSmartLinesWrapper) elSmartLinesWrapper.innerHTML = "";
+  if (elGroupedCardsContainer) elGroupedCardsContainer.innerHTML = "";
+  if (elCdrTableHead) elCdrTableHead.innerHTML = "";
+  if (elCdrTableBody) elCdrTableBody.innerHTML = "";
+  if (elInspectSmsSummary) elInspectSmsSummary.innerHTML = "";
+  if (elInspectFieldFocus) elInspectFieldFocus.innerHTML = "";
+  if (elInspectFieldsList) elInspectFieldsList.innerHTML = "";
+
+  if (elPopoverValue) elPopoverValue.textContent = "";
+  if (elPopoverDecoded) elPopoverDecoded.textContent = "";
+  hideFieldPopover();
 
   renderMetrics();
   renderActiveView();
@@ -123,7 +157,7 @@ function clearInMemoryData(showNotification = true) {
   if (elInspectorEmpty) elInspectorEmpty.style.display = "flex";
 
   if (showNotification) {
-    showToast("Оперативная память очищена. Данные удалены без следов.");
+    showToast("Оперативная память и DOM очищены. Данные удалены без следов.");
   }
 }
 
@@ -260,13 +294,35 @@ function switchView(viewName) {
   renderActiveView();
 }
 
-// Load Schema & Dictionaries from Backend
+// Load Schema & Dictionaries (Local API or Static GitHub Pages Fallback)
 async function loadConfig() {
+  const fetchOpts = { cache: "no-store", credentials: "omit", mode: "same-origin" };
+  const isLocalHost = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
+
+  if (isLocalHost) {
+    try {
+      const apiRes = await fetch("api/config", fetchOpts);
+      if (apiRes.ok) {
+        const contentType = apiRes.headers.get("content-type") || "";
+        if (contentType.includes("application/json")) {
+          gConfig = await apiRes.json();
+          gHasBackendApi = true;
+          return;
+        }
+      }
+    } catch (_) {
+      // Fall back to static JSON schema
+    }
+  }
+
   try {
-    const res = await fetch("/api/config");
-    gConfig = await res.json();
+    const staticRes = await fetch("config/default_schema.json", fetchOpts);
+    if (!staticRes.ok) throw new Error(`HTTP ${staticRes.status}`);
+    gConfig = await staticRes.json();
+    gHasBackendApi = false;
   } catch (err) {
     console.error("Ошибка загрузки конфигурации:", err);
+    showToast("Не удалось загрузить справочник схемы CDR", "error");
   }
 }
 
@@ -797,16 +853,20 @@ function renderSmartView() {
           <line x1="9" y1="15" x2="15" y2="15"></line>
         </svg>
         <h3>Лог пуст (Безопасный режим RAM-Only)</h3>
-        <p>Вставьте строки CDR (MSGW или SMSFW) из буфера обмена или перетащите файл мышью.<br>Данные хранятся только в памяти сессии браузера.</p>
+        <p>Вставьте строки CDR (MSGW или SMSFW) из буфера обмена или перетащите файл мышью.<br>Данные обрабатываются только в RAM вашего браузера, без отправки по сети и без сохранения на диск.</p>
         <div class="empty-state-actions">
-          <button class="btn btn-primary" onclick="elBtnPasteBuffer.click()">Вставить из буфера (Ctrl+V)</button>
+          <button class="btn btn-primary" id="emptyStatePasteBtn">Вставить из буфера (Ctrl+V)</button>
           <label class="btn btn-secondary">
             Выбрать файл
-            <input type="file" onchange="handleFileSelect(event)" accept=".log,.txt,.cdr" style="display:none;">
+            <input type="file" id="emptyStateFileInput" accept=".log,.txt,.cdr,.csv" autocomplete="off" style="display:none;">
           </label>
         </div>
       </div>
     `;
+    const emptyPasteBtn = document.getElementById("emptyStatePasteBtn");
+    const emptyFileInput = document.getElementById("emptyStateFileInput");
+    if (emptyPasteBtn) emptyPasteBtn.addEventListener("click", () => elBtnPasteBuffer.click());
+    if (emptyFileInput) emptyFileInput.addEventListener("change", handleFileSelect);
     return;
   }
 
@@ -836,15 +896,15 @@ function renderSmartView() {
     header.className = "sms-session-header";
     header.innerHTML = `
       <div class="session-hdr-left">
-        <span class="session-badge">SMS #${sIdx + 1} (${session.formatType.toUpperCase()})</span>
-        <span class="session-status-tag ${isOk ? 'ok' : 'err'}">${statusText}</span>
+        <span class="session-badge">SMS #${sIdx + 1} (${escapeHtml(session.formatType.toUpperCase())})</span>
+        <span class="session-status-tag ${isOk ? 'ok' : 'err'}">${escapeHtml(statusText)}</span>
         <span class="session-route">${escapeHtml(session.sourceAddr)} <span class="session-arrow">➔</span> ${escapeHtml(formatPhoneNumber(session.destAddr))}</span>
-        ${session.imsi ? `<span style="color:var(--text-dim); font-size:11px;">[IMSI: ${session.imsi}]</span>` : ''}
-        ${session.tpMr ? `<span style="color:var(--c-id); font-size:11px;">[TP-MR: ${session.tpMr}]</span>` : ''}
+        ${session.imsi ? `<span style="color:var(--text-dim); font-size:11px;">[IMSI: ${escapeHtml(session.imsi)}]</span>` : ''}
+        ${session.tpMr ? `<span style="color:var(--c-id); font-size:11px;">[TP-MR: ${escapeHtml(session.tpMr)}]</span>` : ''}
       </div>
       <div class="session-hdr-right">
-        <span>🕒 ${session.startTime || ''}</span>
-        ${session.durationMs ? `<span>⏱ ${session.durationMs} мс</span>` : ''}
+        <span>🕒 ${escapeHtml(session.startTime || '')}</span>
+        ${session.durationMs ? `<span>⏱ ${escapeHtml(session.durationMs)} мс</span>` : ''}
       </div>
     `;
     sessionBlock.appendChild(header);
@@ -985,18 +1045,18 @@ function renderGroupedView() {
       if (line.formatType === "smsfw") {
         if (line.operation === "SRI") {
           stepTitle = "🔍 Шаг 1: Запрос маршрутизации (SRI_for_SM)";
-          stepDetails = `HLR Запрос адреса MSC для номера <b>${formatPhoneNumber(line.destAddr)}</b>. Получен IMSI: <b>${line.imsi}</b>`;
+          stepDetails = `HLR Запрос адреса MSC для номера <b>${escapeHtml(formatPhoneNumber(line.destAddr))}</b>. Получен IMSI: <b>${escapeHtml(line.imsi)}</b>`;
         } else if (line.operation.includes("MT_FSM")) {
-          stepTitle = `📬 Шаг ${idx + 1}: Доставка в MSC (MT_FSM) — Часть ${line.partNum} из ${line.totalParts}`;
-          stepDetails = `IMSI: <b>${line.imsi}</b> | TP-MR Ref: <b>${line.tpMr}</b> | Результат: <b class="${line.isSuccess ? 'text-success' : 'text-danger'}">${line.statusCodeDesc}</b>`;
+          stepTitle = `📬 Шаг ${idx + 1}: Доставка в MSC (MT_FSM) — Часть ${escapeHtml(line.partNum)} из ${escapeHtml(line.totalParts)}`;
+          stepDetails = `IMSI: <b>${escapeHtml(line.imsi)}</b> | TP-MR Ref: <b>${escapeHtml(line.tpMr)}</b> | Результат: <b class="${line.isSuccess ? 'text-success' : 'text-danger'}">${escapeHtml(line.statusCodeDesc)}</b>`;
         }
       } else {
         if (line.isSubmit) {
           stepTitle = "📤 Шаг 1: Запрос на отправку SMS (SUBMIT_SM)";
-          stepDetails = `Запись CDR <b>#${line.recordId}</b> | Узел: <b>${line.smscId}</b> | Статус: <b class="text-success">${line.statusCodeDesc}</b>`;
+          stepDetails = `Запись CDR <b>#${escapeHtml(line.recordId)}</b> | Узел: <b>${escapeHtml(line.smscId)}</b> | Статус: <b class="text-success">${escapeHtml(line.statusCodeDesc)}</b>`;
         } else {
           stepTitle = "📬 Шаг 2: Отчет о доставке (DELIVER_SM / DLR)";
-          stepDetails = `Запись CDR <b>#${line.recordId}</b> | SMSC Msg ID: <b>${line.extMsgId}</b> | Итог: <b class="text-success">${line.statusCodeDesc}</b>`;
+          stepDetails = `Запись CDR <b>#${escapeHtml(line.recordId)}</b> | SMSC Msg ID: <b>${escapeHtml(line.extMsgId)}</b> | Итог: <b class="text-success">${escapeHtml(line.statusCodeDesc)}</b>`;
         }
       }
 
@@ -1005,8 +1065,8 @@ function renderGroupedView() {
           <div class="step-marker ${line.isSuccess ? 'success' : 'err'}">${idx + 1}</div>
           <div class="step-content">
             <div class="step-header">
-              <span class="step-title">${stepTitle}</span>
-              <span class="step-time">${line.formattedTime}</span>
+              <span class="step-title">${escapeHtml(stepTitle)}</span>
+              <span class="step-time">${escapeHtml(line.formattedTime)}</span>
             </div>
             <div class="step-details">${stepDetails}</div>
           </div>
@@ -1024,8 +1084,8 @@ function renderGroupedView() {
           </div>
         </div>
         <div class="card-meta-tags">
-          ${session.imsi ? `<span class="rtt-pill">IMSI: ${session.imsi}</span>` : ''}
-          ${session.durationMs ? `<span class="rtt-pill">Задержка: ${session.durationMs} мс</span>` : ''}
+          ${session.imsi ? `<span class="rtt-pill">IMSI: ${escapeHtml(session.imsi)}</span>` : ''}
+          ${session.durationMs ? `<span class="rtt-pill">Задержка: ${escapeHtml(session.durationMs)} мс</span>` : ''}
           <span class="session-status-tag ${isOk ? 'ok' : 'err'}">${isOk ? '✓ Доставлено' : 'В обработке'}</span>
         </div>
       </div>
@@ -1188,7 +1248,7 @@ function selectLine(lineIdx, fieldIdx) {
     elInspectFieldFocus.style.display = "block";
     elInspectFieldFocus.innerHTML = `
       <div style="font-size:11px; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:4px;">
-        Поле #${fieldIdx}: ${field ? field.label : ''}
+        Поле #${fieldIdx}: ${field ? escapeHtml(field.label) : ''}
       </div>
       <div style="font-size:13.5px; font-weight:700; color:var(--text-main); margin-bottom:5px;">
         ${escapeHtml(decoded)}
@@ -1197,7 +1257,7 @@ function selectLine(lineIdx, fieldIdx) {
         Сырое значение: <code style="color:var(--accent)">${escapeHtml(rawVal || '(пусто)')}</code>
       </div>
       <div style="font-size:12px; color:var(--text-muted); line-height:1.45;">
-        ${field ? field.desc : ''}
+        ${field ? escapeHtml(field.desc) : ''}
       </div>
     `;
   } else {
@@ -1377,8 +1437,16 @@ async function saveConfig() {
   }
   gConfig.delimiter = newDelimiter;
 
+  if (!gHasBackendApi) {
+    closeConfigModal();
+    parseCdrText();
+    renderActiveView();
+    showToast("Схема обновлена в RAM на время текущей сессии (статический режим)");
+    return;
+  }
+
   try {
-    const res = await fetch("/api/config", {
+    const res = await fetch("api/config", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ schema_data: gConfig })
@@ -1397,8 +1465,13 @@ async function saveConfig() {
 async function resetConfig() {
   if (confirm("Сбросить конфигурацию к заводским настройкам?")) {
     try {
-      const res = await fetch("/api/config/reset", { method: "POST" });
-      gConfig = await res.json();
+      if (gHasBackendApi) {
+        const res = await fetch("api/config/reset", { method: "POST" });
+        gConfig = await res.json();
+      } else {
+        const res = await fetch("config/default_schema.json", { cache: "no-store", credentials: "omit", mode: "same-origin" });
+        gConfig = await res.json();
+      }
       closeConfigModal();
       parseCdrText();
       renderActiveView();

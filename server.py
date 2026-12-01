@@ -52,8 +52,26 @@ def reset_config():
         USER_CONFIG_FILE.unlink()
     return JSONResponse(load_active_schema())
 
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+@app.get("/config/default_schema.json")
+def get_default_schema_file():
+    if CONFIG_FILE.exists():
+        return FileResponse(CONFIG_FILE, media_type="application/json")
+    raise HTTPException(status_code=404, detail="Schema not found")
+
 @app.get("/")
 def read_root():
+    root_index = BASE_DIR / "index.html"
+    if root_index.exists():
+        return FileResponse(root_index)
     index_path = STATIC_DIR / "index.html"
     if index_path.exists():
         return FileResponse(index_path)

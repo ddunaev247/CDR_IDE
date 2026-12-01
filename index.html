@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none';">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>CDR SMS Inspector & Studio (MSGW & SMSFW)</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/style.css">
 </head>
 <body class="theme-dark">
   <div class="app-container">
@@ -32,7 +34,7 @@
         <!-- Log Profile Selector -->
         <div class="profile-select-wrapper" title="Формат структуры лога (автоопределение или принудительно)">
           <label for="selectProfile">Формат:</label>
-          <select id="selectProfile" class="profile-select">
+          <select id="selectProfile" class="profile-select" autocomplete="off">
             <option value="auto">⚡ Автоопределение (MSGW / SMSFW)</option>
             <option value="msgw">MSGW (Message Gateway)</option>
             <option value="smsfw">SMSFW (SMS Firewall)</option>
@@ -41,10 +43,10 @@
 
         <div class="divider-vertical"></div>
 
-        <label class="btn btn-primary" title="Открыть локальный файл лога">
+        <label class="btn btn-primary" title="Открыть локальный файл лога (читается только в RAM браузера, без загрузки на сервер)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
           Открыть файл
-          <input type="file" id="fileInput" accept=".log,.txt,.cdr,.csv" style="display:none;">
+          <input type="file" id="fileInput" accept=".log,.txt,.cdr,.csv" autocomplete="off" style="display:none;">
         </label>
 
         <button class="btn btn-secondary" id="btnPasteBuffer" title="Вставить текст лога из буфера обмена (Ctrl+V)">
@@ -52,13 +54,13 @@
           Вставить
         </button>
 
-        <button class="btn btn-secondary" id="btnSaveFile" title="Экспортировать текущий лог в файл (без сохранения на сервере)">
+        <button class="btn btn-secondary" id="btnSaveFile" title="Экспортировать текущий лог в файл (без отправки на сервер)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
           Экспорт
         </button>
 
         <!-- Secure In-Memory Clear Button -->
-        <button class="btn btn-danger-ghost" id="btnClearLog" title="Полностью удалить все данные из оперативной памяти (Privacy / Zero retention)">
+        <button class="btn btn-danger-ghost" id="btnClearLog" title="Полностью удалить все данные из оперативной памяти и DOM (Privacy / Zero retention)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
           Очистить память
         </button>
@@ -121,15 +123,15 @@
         <span class="metric-val" id="statRecipients">0</span>
       </div>
 
-      <div class="security-privacy-tag" title="Данные обрабатываются только в оперативной памяти браузера и нигде не сохраняются">
+      <div class="security-privacy-tag" title="Данные обрабатываются строго локально в RAM браузера: 0 запросов на сервер, 0 localStorage/cookies, строгий CSP">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-        RAM-Only Privacy
+        RAM-Only • Zero Upload
       </div>
 
       <!-- Live Search / Filter Input -->
       <div class="search-box">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-        <input type="text" id="filterInput" placeholder="Поиск по номеру, IMSI, отправителю, сессии или коду...">
+        <input type="text" id="filterInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Поиск по номеру, IMSI, отправителю, сессии или коду...">
         <button id="btnClearFilter" class="btn-clear-search" title="Очистить поиск" style="display:none;">&times;</button>
       </div>
     </div>
@@ -196,10 +198,10 @@
         <div class="view-panel" id="panelRaw">
           <div class="raw-editor-container">
             <div class="raw-editor-header">
-              <span>Редактирование сырого текста CDR лога (изменения отображаются во всех режимах без сохранения на диск)</span>
+              <span>Редактирование сырого текста CDR лога (данные обрабатываются только в RAM и никогда не передаются по сети)</span>
               <button class="btn btn-primary btn-sm" id="btnApplyRaw">Применить изменения</button>
             </div>
-            <textarea id="rawTextArea" class="raw-textarea" spellcheck="false" placeholder="Вставьте сюда строки CDR логов MSGW или SMSFW..."></textarea>
+            <textarea id="rawTextArea" class="raw-textarea" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Вставьте сюда строки CDR логов MSGW или SMSFW..."></textarea>
           </div>
         </div>
 
@@ -280,7 +282,7 @@
           <!-- Errors Tab -->
           <div class="modal-tab-pane active" id="tabPaneErrors">
             <div class="ref-search-box">
-              <input type="text" id="refFilterInput" placeholder="Поиск по коду ошибки (напр. 8217, 36, 13, ESME_ROK)...">
+              <input type="text" id="refFilterInput" autocomplete="off" spellcheck="false" placeholder="Поиск по коду ошибки (напр. 8217, 36, 13, ESME_ROK)...">
             </div>
             <div class="ref-tables-container">
               <h4 style="margin: 10px 0 6px 0; color:var(--accent);">Коды ошибок сети GSM MAP / SMS Delivery (life:) / Confluence:</h4>
@@ -302,7 +304,7 @@
             <div class="config-settings-form">
               <div class="form-row">
                 <label for="cfgDelimiter">Разделитель полей:</label>
-                <input type="text" id="cfgDelimiter" value="|" maxlength="3" style="width: 50px; text-align: center;">
+                <input type="text" id="cfgDelimiter" value="|" maxlength="3" autocomplete="off" spellcheck="false" style="width: 50px; text-align: center;">
               </div>
             </div>
             <div class="config-table-wrapper">
@@ -333,6 +335,6 @@
 
   </div>
 
-  <script src="/static/app.js"></script>
+  <script src="static/app.js"></script>
 </body>
 </html>
