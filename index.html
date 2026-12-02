@@ -285,13 +285,19 @@
               <input type="text" id="refFilterInput" autocomplete="off" spellcheck="false" placeholder="Поиск по коду ошибки (напр. 8217, 36, 13, ESME_ROK)...">
             </div>
             <div class="ref-tables-container">
-              <h4 style="margin: 10px 0 6px 0; color:var(--accent);">Коды ошибок сети GSM MAP / SMS Delivery (life:) / Confluence:</h4>
+              <h4 style="margin: 10px 0 6px 0; color:var(--accent);">Действия PROTEI SMS Firewall (Action) и состояния SMPP message_state:</h4>
+              <table class="config-table" id="smsfwActionsTable">
+                <thead><tr><th style="width:100px;">Код</th><th>Категория и описание</th></tr></thead>
+                <tbody></tbody>
+              </table>
+
+              <h4 style="margin: 16px 0 6px 0; color:var(--accent);">Коды ошибок сети GSM MAP / SMS Delivery (3GPP TS 29.002 / SMSC):</h4>
               <table class="config-table" id="gsmErrorsTable">
                 <thead><tr><th style="width:100px;">Код</th><th>Расшифровка и описание причины</th></tr></thead>
                 <tbody></tbody>
               </table>
 
-              <h4 style="margin: 16px 0 6px 0; color:var(--accent);">Коды статусов SMPP v3.4 (jestan gist / SMPP Spec):</h4>
+              <h4 style="margin: 16px 0 6px 0; color:var(--accent);">Коды статусов SMPP v3.4 (command_status):</h4>
               <table class="config-table" id="smppErrorsTable">
                 <thead><tr><th style="width:70px;">Dec</th><th style="width:160px;">SMPP Символ</th><th>Описание</th></tr></thead>
                 <tbody></tbody>

@@ -77,6 +77,7 @@ const elTabBtnSchema = document.getElementById("tabBtnSchema");
 const elTabPaneErrors = document.getElementById("tabPaneErrors");
 const elTabPaneSchema = document.getElementById("tabPaneSchema");
 const elRefFilterInput = document.getElementById("refFilterInput");
+const elSmsfwActionsTable = document.getElementById("smsfwActionsTable");
 const elGsmErrorsTable = document.getElementById("gsmErrorsTable");
 const elSmppErrorsTable = document.getElementById("smppErrorsTable");
 const elConfigTableBody = document.getElementById("configTableBody");
@@ -401,6 +402,114 @@ function detectLineFormat(tokens, raw) {
   return "msgw";
 }
 
+// ========================================================
+// Status & Error Evaluation Helpers (MSGW & SMSFW)
+// ========================================================
+function isNeutralOrOkCode(val) {
+  const s = String(val ?? "").trim().toLowerCase();
+  return s === "" || s === "0" || s === "000" || s === "0x0" || s === "0x00000000" || s === "-1" || s === "ffffffff";
+}
+
+function isSmsfwLineSuccess(resultCode, reasonCode, finalCode) {
+  const r = String(resultCode ?? "").trim().toLowerCase();
+  const rOk = isNeutralOrOkCode(r) || r === "allow" || r === "report" || r === "alarm" || r === "ok";
+  const cOk = isNeutralOrOkCode(reasonCode);
+  const fOk = isNeutralOrOkCode(finalCode);
+  return rOk && cOk && fOk;
+}
+
+function isMsgwLineSuccess(eventType, statusCode) {
+  const s = String(statusCode ?? "").trim().toLowerCase();
+  const ev = String(eventType ?? "").trim();
+  if (s === "0" || s === "000" || s === "0x0" || s === "0x00000000" || s === "8" || s === "ok" || s === "delivrd" || s === "delivered" || s === "acceptd" || s === "accepted") {
+    return true;
+  }
+  // In DLR (eventType 1) or Protei EDR type 2, code "2" means DELIVERED (message_state = 2)
+  if ((ev === "1" || ev === "2") && s === "2") {
+    return true;
+  }
+  return false;
+}
+
+function resolveSessionStatus(session) {
+  const hadErrors = session.lines.some(l => !l.isSuccess);
+  session.hadRetries = false;
+
+  if (session.formatType === "smsfw") {
+    const mtLines = session.lines.filter(l => l.operation && l.operation.includes("MT_FSM"));
+    if (mtLines.length > 0) {
+      // Track latest delivery attempt per segment/part
+      const partOutcomes = new Map();
+      mtLines.forEach(l => {
+        const partKey = `${l.partNum || "1"}/${l.totalParts || "1"}`;
+        partOutcomes.set(partKey, l.isSuccess);
+      });
+      const allPartsDelivered = Array.from(partOutcomes.values()).every(Boolean);
+      if (allPartsDelivered) {
+        session.status = "delivered";
+        session.hadRetries = hadErrors;
+        return;
+      }
+      session.status = "error";
+      return;
+    }
+
+    const moLines = session.lines.filter(l => l.operation && l.operation.includes("MO_FSM"));
+    if (moLines.length > 0) {
+      const lastMo = moLines[moLines.length - 1];
+      session.status = lastMo.isSuccess ? "delivered" : "error";
+      session.hadRetries = lastMo.isSuccess && hadErrors;
+      return;
+    }
+
+    // Only SRI lines present
+    const lastSri = session.lines[session.lines.length - 1];
+    session.status = (lastSri && !lastSri.isSuccess) ? "error" : "accepted";
+    return;
+  }
+
+  // MSGW: evaluate final DELIVER / DLR record or explicit status=8
+  const deliverLines = session.lines.filter(l => l.isDeliver || String(l.statusCode).trim() === "8");
+  if (deliverLines.length > 0) {
+    const lastDeliver = deliverLines[deliverLines.length - 1];
+    if (lastDeliver.isSuccess) {
+      session.status = "delivered";
+      session.hadRetries = hadErrors;
+    } else {
+      session.status = "error";
+    }
+    return;
+  }
+
+  const lastLine = session.lines[session.lines.length - 1];
+  if (lastLine && !lastLine.isSuccess) {
+    session.status = "error";
+  } else if (session.submitRecord) {
+    session.status = "accepted";
+  } else {
+    session.status = "unknown";
+  }
+}
+
+function getSessionStatusMeta(session) {
+  if (session.status === "delivered") {
+    return {
+      tagClass: "ok",
+      text: session.hadRetries ? "✓ Доставлено (после повтора)" : "✓ Успешно доставлено"
+    };
+  }
+  if (session.status === "accepted") {
+    return {
+      tagClass: "pending",
+      text: "⏳ В обработке / Принято"
+    };
+  }
+  return {
+    tagClass: "err",
+    text: "⚠ Ошибка доставки"
+  };
+}
+
 function parseCdrText() {
   gParsedLines = [];
   gGroupedSessions = [];
@@ -457,7 +566,7 @@ function parseCdrText() {
       const netRef = tokens[33] || "";
       const finalCode = tokens[34] || resultCode;
 
-      const isOk = (resultCode === "0" || resultCode === "") && (finalCode === "0" || finalCode === "" || finalCode === "ffffffff");
+      const isOk = isSmsfwLineSuccess(resultCode, reasonCode, finalCode);
 
       lineObj = {
         lineIndex: lineIdx + 1,
@@ -474,14 +583,14 @@ function parseCdrText() {
         sourceAddr: sourceAddr || callingGt,
         destAddr: destMsisdn || target,
         imsi,
-        statusCode: resultCode,
-        statusCodeDesc: getGsmErrorMessage(resultCode, reasonCode),
+        statusCode: !isNeutralOrOkCode(resultCode) ? resultCode : (!isNeutralOrOkCode(reasonCode) ? reasonCode : finalCode),
+        statusCodeDesc: getGsmErrorMessage(resultCode, reasonCode, finalCode),
         tpMr,
         totalParts,
         partNum,
         sessionId: destDialogId || origDialogId || imsi || destMsisdn,
         isSubmit: operation === "SRI",
-        isDeliver: operation.includes("MT_FSM"),
+        isDeliver: operation.includes("MT_FSM") || operation.includes("MO_FSM"),
         isSuccess: isOk
       };
     } else {
@@ -499,7 +608,7 @@ function parseCdrText() {
       const sessionId = tokens[15] || "";
       const partNum = tokens[17] || "0";
 
-      const isOk = statusCode === "0" || statusCode === "8";
+      const isOk = isMsgwLineSuccess(eventType, statusCode);
 
       lineObj = {
         lineIndex: lineIdx + 1,
@@ -518,12 +627,12 @@ function parseCdrText() {
         sourceAddr,
         destAddr,
         statusCode,
-        statusCodeDesc: getSmppStatusDescription(statusCode),
+        statusCodeDesc: getSmppStatusDescription(statusCode, eventType),
         extMsgId,
         sessionId,
         partNum,
         isSubmit: eventType === "23",
-        isDeliver: eventType === "1",
+        isDeliver: eventType === "1" || eventType === "2",
         isSuccess: isOk
       };
     }
@@ -596,7 +705,7 @@ function parseCdrText() {
     if (!lineObj.isSuccess) session.hasError = true;
   });
 
-  // Calculate session timeline and outcome
+  // Calculate session timeline and outcome (respecting successful retries)
   sessionMap.forEach(session => {
     session.lines.sort((a, b) => a.lineIndex - b.lineIndex);
 
@@ -611,13 +720,7 @@ function parseCdrText() {
       }
     }
 
-    if (session.hasError) {
-      session.status = "error";
-    } else if (session.formatType === "smsfw") {
-      session.status = session.deliverRecord ? "delivered" : "accepted";
-    } else {
-      session.status = session.deliverRecord ? "delivered" : (session.submitRecord ? "accepted" : "unknown");
-    }
+    resolveSessionStatus(session);
 
     gGroupedSessions.push(session);
   });
@@ -703,44 +806,57 @@ function formatImsi(imsi) {
 // ========================================================
 // Comprehensive Error & Status Code Decoders
 // ========================================================
-function getSmppStatusDescription(val) {
+function getSmppStatusDescription(val, eventType = null) {
   if (!val && val !== 0 && val !== "0") return "—";
   const strVal = String(val).trim();
+  const ev = eventType !== null ? String(eventType).trim() : "";
+
+  if (strVal === "0" || strVal === "000" || strVal === "0x0" || strVal === "0x00000000") {
+    return "ESME_ROK: Успешно (0)";
+  }
+  if (strVal === "8") {
+    return "DELIVERED / FINAL (8): Доставлено абоненту";
+  }
+  if ((ev === "1" || ev === "2") && strVal === "2") {
+    return "DELIVERED (2): Доставлено абоненту (SMPP message_state / EDR)";
+  }
+  if (strVal === "-1" || strVal.toLowerCase() === "ffffffff") {
+    return "Нет сетевой ошибки";
+  }
 
   // Check in SMPP errors dictionary
-  if (gConfig && gConfig.smpp_errors) {
-    if (gConfig.smpp_errors[strVal]) {
-      const e = gConfig.smpp_errors[strVal];
-      return `${e.code}: ${e.name}`;
-    }
+  if (gConfig && gConfig.smpp_errors && gConfig.smpp_errors[strVal]) {
+    const e = gConfig.smpp_errors[strVal];
+    return `${e.code}: ${e.name}`;
   }
 
-  // Common SMPP aliases
-  if (strVal === "0") return "ESME_ROK: Успешно";
-  if (strVal === "8") return "DELIVERED / FINAL: Доставлено абоненту";
-  if (strVal === "-1" || strVal === "ffffffff") return "Нет сетевой ошибки";
-
-  return `Код SMPP: ${strVal}`;
-}
-
-function getGsmErrorMessage(resCode, causeCode) {
-  const r = String(resCode || "0").trim();
-  const c = String(causeCode || "0").trim();
-
-  if (gConfig && gConfig.gsm_map_errors) {
-    if (gConfig.gsm_map_errors[r]) return gConfig.gsm_map_errors[r];
-    if (gConfig.gsm_map_errors[c]) return gConfig.gsm_map_errors[c];
+  // Fallback to GSM MAP / SMSC internal codes
+  if (gConfig && gConfig.gsm_map_errors && gConfig.gsm_map_errors[strVal]) {
+    return gConfig.gsm_map_errors[strVal];
   }
 
-  if (r === "0" && (c === "0" || c === "")) return "Успешно (OK)";
-  if (r === "25") return "Pass / Разрешено правилом Firewall";
-  if (r === "8217") return "SMS expired: Истек срок жизни сообщения в очереди";
-  if (r === "36" || r === "27") return "Absent Subscriber: Абонент недоступен в сети";
-
-  return `Результат: ${r}${c !== "0" ? ' / Причина: ' + c : ''}`;
+  return `Код статуса: ${strVal}`;
 }
 
-function decodeFieldValue(formatType, fieldIndex, val) {
+function getGsmErrorMessage(resCode, causeCode, finalCode = "0") {
+  const r = String(resCode ?? "0").trim();
+  const c = String(causeCode ?? "0").trim();
+  const f = String(finalCode ?? "0").trim();
+
+  if (isSmsfwLineSuccess(r, c, f)) {
+    if (r.toLowerCase() === "alarm" || r === "2") return "Пропущено с тревогой (Alarm)";
+    return "Успешно / Разрешено (OK)";
+  }
+
+  const errKey = !isNeutralOrOkCode(r) ? r : (!isNeutralOrOkCode(c) ? c : f);
+  if (gConfig && gConfig.gsm_map_errors && gConfig.gsm_map_errors[errKey]) {
+    return `${errKey}: ${gConfig.gsm_map_errors[errKey]}`;
+  }
+
+  return `Результат: ${r}${!isNeutralOrOkCode(c) ? ' / Причина: ' + c : ''}${!isNeutralOrOkCode(f) && f !== r ? ' / Итог: ' + f : ''}`;
+}
+
+function decodeFieldValue(formatType, fieldIndex, val, lineObj = null) {
   if (!val && val !== 0 && val !== "0") return "—";
   const sVal = String(val).trim();
 
@@ -761,6 +877,11 @@ function decodeFieldValue(formatType, fieldIndex, val) {
       return sVal.length === 15 ? formatImsi(sVal) : formatPhoneNumber(sVal);
     }
     if (fieldIndex === 10 || fieldIndex === 11 || fieldIndex === 34) {
+      if (isNeutralOrOkCode(sVal)) {
+        return sVal.toLowerCase() === "ffffffff" || sVal === "-1"
+          ? "Ошибки отсутствуют / Не задано"
+          : "Успешно / Без ошибок (0)";
+      }
       if (gConfig && gConfig.gsm_map_errors && gConfig.gsm_map_errors[sVal]) {
         return gConfig.gsm_map_errors[sVal];
       }
@@ -770,23 +891,43 @@ function decodeFieldValue(formatType, fieldIndex, val) {
       if (sVal === "VPLMN") return "VPLMN (Роуминговая сеть)";
     }
     if (fieldIndex === 15) {
-      if (sVal === "25") return "Правило 25: Pass (Пропуск сообщения)";
-      if (sVal === "0") return "Правило 0: Default";
+      if (sVal === "0") return "Правило / Профиль #0 (Default)";
+      return `Правило / Политика SMSFW #${sVal} (идентификатор правила обработки)`;
     }
+    if (fieldIndex === 24) {
+      if (sVal === "0") return "0: TON Unknown / PID 0";
+      if (sVal === "1") return "1: TON International";
+      if (sVal === "2") return "2: TON National";
+      if (sVal === "5") return "5: TON Alphanumeric (SM_OA_TON — буквенный отправитель)";
+    }
+    if (fieldIndex === 25) {
+      if (sVal === "0") return "0: GSM 7-bit (Default Alphabet) / PID 0";
+      if (sVal === "8") return "8: UCS2 / UTF-16 (Unicode)";
+      if (sVal === "4") return "4: 8-bit Binary";
+    }
+    if (fieldIndex === 30) {
+      return `TP-MR Ref: ${sVal} (ID склейки составной SMS)`;
+    }
+    if (fieldIndex === 33) {
+      if (sVal.toLowerCase() === "ffffffff") return "ffffffff (Не задан / Без привязки)";
+      return `Dialog / Network Ref: ${sVal}`;
+    }
+    // Avoid confusing structural numbers (seq, length, part_num, pid) with error codes
+    return sVal;
   } else {
     // MSGW
     if (fieldIndex === 2) return formatCompactTimestamp(sVal);
     if (fieldIndex === 3) {
       if (sVal === "23") return "23: SUBMIT_SM (Запрос на отправку от клиента)";
       if (sVal === "1") return "1: DELIVER_SM / DLR (Отчет о доставке)";
-      if (sVal === "2") return "2: SUBMIT_SM_RESP";
+      if (sVal === "2") return "2: DELIVERED / SUBMIT_SM_RESP";
     }
     if (fieldIndex === 4) {
       if (sVal === "1") return "1: MT (Mobile Terminated — Абоненту)";
       if (sVal === "2") return "2: MO (Mobile Originated — От абонента)";
     }
     if (fieldIndex === 6) {
-      return getSmppStatusDescription(sVal);
+      return getSmppStatusDescription(sVal, lineObj ? lineObj.eventType : null);
     }
     if (fieldIndex === 9) {
       return formatPhoneNumber(sVal);
@@ -796,14 +937,6 @@ function decodeFieldValue(formatType, fieldIndex, val) {
       if (sVal === "8") return "8: UCS2 / UTF-16 (Unicode)";
       if (sVal === "4") return "4: 8-bit Binary";
     }
-  }
-
-  // Fallback to error dictionaries
-  if (gConfig && gConfig.smpp_errors && gConfig.smpp_errors[sVal]) {
-    return gConfig.smpp_errors[sVal].name;
-  }
-  if (gConfig && gConfig.gsm_map_errors && gConfig.gsm_map_errors[sVal]) {
-    return gConfig.gsm_map_errors[sVal];
   }
 
   return sVal;
@@ -887,17 +1020,14 @@ function renderSmartView() {
     const sessionBlock = document.createElement("div");
     sessionBlock.className = `sms-session-block status-${session.status}`;
 
-    const isOk = session.status === "delivered";
-    const statusText = isOk 
-      ? "✓ Успешно доставлено" 
-      : (session.status === "accepted" ? "⏳ В обработке" : "⚠ Ошибка доставки");
+    const statusMeta = getSessionStatusMeta(session);
 
     const header = document.createElement("div");
     header.className = "sms-session-header";
     header.innerHTML = `
       <div class="session-hdr-left">
         <span class="session-badge">SMS #${sIdx + 1} (${escapeHtml(session.formatType.toUpperCase())})</span>
-        <span class="session-status-tag ${isOk ? 'ok' : 'err'}">${escapeHtml(statusText)}</span>
+        <span class="session-status-tag ${statusMeta.tagClass}">${escapeHtml(statusMeta.text)}</span>
         <span class="session-route">${escapeHtml(session.sourceAddr)} <span class="session-arrow">➔</span> ${escapeHtml(formatPhoneNumber(session.destAddr))}</span>
         ${session.imsi ? `<span style="color:var(--text-dim); font-size:11px;">[IMSI: ${escapeHtml(session.imsi)}]</span>` : ''}
         ${session.tpMr ? `<span style="color:var(--c-id); font-size:11px;">[TP-MR: ${escapeHtml(session.tpMr)}]</span>` : ''}
@@ -945,7 +1075,7 @@ function renderSmartView() {
 
         const isEmpty = !val || String(val).trim() === "";
         const tokenSpan = document.createElement("span");
-        tokenSpan.className = `f-token ${isEmpty ? 'tok-empty' : getTokenCssClass(lineObj.formatType, fIdx, val)}`;
+        tokenSpan.className = `f-token ${isEmpty ? 'tok-empty' : getTokenCssClass(lineObj.formatType, fIdx, val, lineObj)}`;
         tokenSpan.textContent = isEmpty ? "" : val;
         tokenSpan.dataset.fieldIdx = fIdx;
         tokenSpan.dataset.value = val;
@@ -977,7 +1107,7 @@ function renderSmartView() {
   elSmartLinesWrapper.appendChild(track);
 }
 
-function getTokenCssClass(formatType, fIdx, val) {
+function getTokenCssClass(formatType, fIdx, val, lineObj = null) {
   const strVal = String(val || "").trim();
   if (formatType === "smsfw") {
     if (fIdx === 0) return "tok-time";
@@ -988,11 +1118,9 @@ function getTokenCssClass(formatType, fIdx, val) {
     if (fIdx === 20) return "tok-phone";
     if (fIdx === 6 || fIdx === 18) return "tok-id";
     if (fIdx === 10 || fIdx === 11 || fIdx === 34) {
-      if (!strVal || strVal === "0" || strVal === "ffffffff") return "tok-status-ok";
-      return "tok-status-err";
+      return isNeutralOrOkCode(strVal) ? "tok-status-ok" : "tok-status-err";
     }
-    if (fIdx === 13) return "tok-account";
-    if (fIdx === 15) return (strVal === "25" || strVal === "0" || strVal === "") ? "tok-status-ok" : "tok-status-err";
+    if (fIdx === 13 || fIdx === 15) return "tok-account";
     if (fIdx === 16 || fIdx === 17) return "tok-session";
     if (fIdx === 30) return "tok-id";
     return "tok-muted";
@@ -1005,7 +1133,7 @@ function getTokenCssClass(formatType, fIdx, val) {
     if (fIdx === 4) return "tok-dir";
     if (fIdx === 5) return "tok-account";
     if (fIdx === 6) {
-      return (strVal === "0" || strVal === "8") ? "tok-status-ok" : "tok-status-err";
+      return isMsgwLineSuccess(lineObj ? lineObj.eventType : null, strVal) ? "tok-status-ok" : "tok-status-err";
     }
     if (fIdx === 7) return "tok-extid";
     if (fIdx === 8) return "tok-source";
@@ -1036,7 +1164,7 @@ function renderGroupedView() {
     const card = document.createElement("div");
     card.className = "sms-conversation-card";
 
-    const isOk = session.status === "delivered";
+    const statusMeta = getSessionStatusMeta(session);
 
     let stepsHtml = "";
     session.lines.forEach((line, idx) => {
@@ -1048,15 +1176,18 @@ function renderGroupedView() {
           stepDetails = `HLR Запрос адреса MSC для номера <b>${escapeHtml(formatPhoneNumber(line.destAddr))}</b>. Получен IMSI: <b>${escapeHtml(line.imsi)}</b>`;
         } else if (line.operation.includes("MT_FSM")) {
           stepTitle = `📬 Шаг ${idx + 1}: Доставка в MSC (MT_FSM) — Часть ${escapeHtml(line.partNum)} из ${escapeHtml(line.totalParts)}`;
-          stepDetails = `IMSI: <b>${escapeHtml(line.imsi)}</b> | TP-MR Ref: <b>${escapeHtml(line.tpMr)}</b> | Результат: <b class="${line.isSuccess ? 'text-success' : 'text-danger'}">${escapeHtml(line.statusCodeDesc)}</b>`;
+          stepDetails = `IMSI: <b>${escapeHtml(line.imsi)}</b> | TP-MR Ref: <b>${escapeHtml(line.tpMr || '—')}</b> | Результат: <b class="${line.isSuccess ? 'text-success' : 'text-danger'}">${escapeHtml(line.statusCodeDesc)}</b>`;
+        } else {
+          stepTitle = `📨 Шаг ${idx + 1}: Операция ${escapeHtml(line.operation || 'SMSFW')}`;
+          stepDetails = `Результат: <b class="${line.isSuccess ? 'text-success' : 'text-danger'}">${escapeHtml(line.statusCodeDesc)}</b>`;
         }
       } else {
         if (line.isSubmit) {
           stepTitle = "📤 Шаг 1: Запрос на отправку SMS (SUBMIT_SM)";
-          stepDetails = `Запись CDR <b>#${escapeHtml(line.recordId)}</b> | Узел: <b>${escapeHtml(line.smscId)}</b> | Статус: <b class="text-success">${escapeHtml(line.statusCodeDesc)}</b>`;
+          stepDetails = `Запись CDR <b>#${escapeHtml(line.recordId)}</b> | Узел: <b>${escapeHtml(line.smscId)}</b> | Статус: <b class="${line.isSuccess ? 'text-success' : 'text-danger'}">${escapeHtml(line.statusCodeDesc)}</b>`;
         } else {
           stepTitle = "📬 Шаг 2: Отчет о доставке (DELIVER_SM / DLR)";
-          stepDetails = `Запись CDR <b>#${escapeHtml(line.recordId)}</b> | SMSC Msg ID: <b>${escapeHtml(line.extMsgId)}</b> | Итог: <b class="text-success">${escapeHtml(line.statusCodeDesc)}</b>`;
+          stepDetails = `Запись CDR <b>#${escapeHtml(line.recordId)}</b> | SMSC Msg ID: <b>${escapeHtml(line.extMsgId)}</b> | Итог: <b class="${line.isSuccess ? 'text-success' : 'text-danger'}">${escapeHtml(line.statusCodeDesc)}</b>`;
         }
       }
 
@@ -1086,7 +1217,7 @@ function renderGroupedView() {
         <div class="card-meta-tags">
           ${session.imsi ? `<span class="rtt-pill">IMSI: ${escapeHtml(session.imsi)}</span>` : ''}
           ${session.durationMs ? `<span class="rtt-pill">Задержка: ${escapeHtml(session.durationMs)} мс</span>` : ''}
-          <span class="session-status-tag ${isOk ? 'ok' : 'err'}">${isOk ? '✓ Доставлено' : 'В обработке'}</span>
+          <span class="session-status-tag ${statusMeta.tagClass}">${escapeHtml(statusMeta.text)}</span>
         </div>
       </div>
 
@@ -1170,7 +1301,7 @@ function renderGridView() {
     fields.forEach(f => {
       const td = document.createElement("td");
       const rawVal = lineObj.tokens[f.index] || "";
-      const decoded = decodeFieldValue(lineObj.formatType, f.index, rawVal);
+      const decoded = decodeFieldValue(lineObj.formatType, f.index, rawVal, lineObj);
 
       td.textContent = (decoded !== rawVal && !decoded.includes(rawVal)) 
         ? `${rawVal} (${decoded})` 
@@ -1220,11 +1351,11 @@ function selectLine(lineIdx, fieldIdx) {
 
   // Render SMS Summary Card in Inspector
   if (session) {
-    const isOk = session.status === "delivered";
+    const statusMeta = getSessionStatusMeta(session);
     elInspectSmsSummary.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <span style="font-weight:700; font-size:13.5px; color:var(--text-main);">Цепочка SMS (${session.formatType.toUpperCase()})</span>
-        <span class="session-status-tag ${isOk ? 'ok' : 'err'}">${isOk ? 'Доставлено' : 'В обработке'}</span>
+        <span style="font-weight:700; font-size:13.5px; color:var(--text-main);">Цепочка SMS (${escapeHtml(session.formatType.toUpperCase())})</span>
+        <span class="session-status-tag ${statusMeta.tagClass}">${escapeHtml(statusMeta.text)}</span>
       </div>
       <div style="font-size:12.5px; margin-bottom:4px;">
         Отправитель: <b style="color:var(--c-source)">${escapeHtml(session.sourceAddr)}</b>
@@ -1243,7 +1374,7 @@ function selectLine(lineIdx, fieldIdx) {
   if (fieldIdx !== null && schema && schema.fields) {
     const field = schema.fields.find(f => f.index === fieldIdx);
     const rawVal = lineObj.tokens[fieldIdx] || "";
-    const decoded = decodeFieldValue(lineObj.formatType, fieldIdx, rawVal);
+    const decoded = decodeFieldValue(lineObj.formatType, fieldIdx, rawVal, lineObj);
 
     elInspectFieldFocus.style.display = "block";
     elInspectFieldFocus.innerHTML = `
@@ -1270,7 +1401,7 @@ function selectLine(lineIdx, fieldIdx) {
     elInspectFieldsCount.textContent = schema.fields.length;
     schema.fields.forEach(f => {
       const rawVal = lineObj.tokens[f.index] || "";
-      const decoded = decodeFieldValue(lineObj.formatType, f.index, rawVal);
+      const decoded = decodeFieldValue(lineObj.formatType, f.index, rawVal, lineObj);
 
       const item = document.createElement("div");
       item.className = `field-item-row ${f.index === fieldIdx ? 'focused' : ''}`;
@@ -1301,7 +1432,7 @@ function showFieldPopover(e, formatType, fieldIdx, rawVal, lineObj) {
   const schema = (gConfig.profiles && gConfig.profiles[formatType]) ? gConfig.profiles[formatType] : null;
   const field = schema ? schema.fields.find(f => f.index === fieldIdx) : null;
 
-  const decoded = decodeFieldValue(formatType, fieldIdx, rawVal);
+  const decoded = decodeFieldValue(formatType, fieldIdx, rawVal, lineObj);
 
   elPopoverBadge.textContent = `Поле #${fieldIdx} • ${field ? field.name : ''}`;
   elPopoverTitle.textContent = field ? (field.label || field.name) : `Поле #${fieldIdx}`;
@@ -1337,6 +1468,26 @@ function hideFieldPopover() {
 // ========================================================
 function renderReferenceTables() {
   if (!gConfig) return;
+
+  // PROTEI SMSFW Actions & SMPP message_state
+  if (elSmsfwActionsTable) {
+    const actTbody = elSmsfwActionsTable.querySelector("tbody");
+    actTbody.innerHTML = "";
+    if (gConfig.smsfw_actions) {
+      Object.entries(gConfig.smsfw_actions).forEach(([k, desc]) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><b>Action: ${escapeHtml(k)}</b></td><td>${escapeHtml(desc)}</td>`;
+        actTbody.appendChild(tr);
+      });
+    }
+    if (gConfig.smpp_message_states) {
+      Object.entries(gConfig.smpp_message_states).forEach(([k, desc]) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><b>State: ${escapeHtml(k)}</b></td><td>${escapeHtml(desc)}</td>`;
+        actTbody.appendChild(tr);
+      });
+    }
+  }
 
   // GSM MAP Errors
   const gsmTbody = elGsmErrorsTable.querySelector("tbody");
