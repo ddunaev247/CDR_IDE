@@ -78,6 +78,8 @@ const elTabPaneErrors = document.getElementById("tabPaneErrors");
 const elTabPaneSchema = document.getElementById("tabPaneSchema");
 const elRefFilterInput = document.getElementById("refFilterInput");
 const elSmsfwActionsTable = document.getElementById("smsfwActionsTable");
+const elSmsfwTxStatusTable = document.getElementById("smsfwTxStatusTable");
+const elSmsfwRulesTable = document.getElementById("smsfwRulesTable");
 const elGsmErrorsTable = document.getElementById("gsmErrorsTable");
 const elSmppErrorsTable = document.getElementById("smppErrorsTable");
 const elConfigTableBody = document.getElementById("configTableBody");
@@ -410,12 +412,68 @@ function isNeutralOrOkCode(val) {
   return s === "" || s === "0" || s === "000" || s === "0x0" || s === "0x00000000" || s === "-1" || s === "ffffffff";
 }
 
-function isSmsfwLineSuccess(resultCode, reasonCode, finalCode) {
+function isSmsfwLineSuccess(resultCode, reasonCode, finalCode, rulesStr = "") {
   const r = String(resultCode ?? "").trim().toLowerCase();
   const rOk = isNeutralOrOkCode(r) || r === "allow" || r === "report" || r === "alarm" || r === "ok";
   const cOk = isNeutralOrOkCode(reasonCode);
-  const fOk = isNeutralOrOkCode(finalCode);
-  return rOk && cOk && fOk;
+
+  const f = String(finalCode ?? "").trim();
+  let fOk = isNeutralOrOkCode(f);
+  if (!fOk && gConfig && gConfig.smsfw_transaction_statuses && gConfig.smsfw_transaction_statuses[f]) {
+    fOk = Boolean(gConfig.smsfw_transaction_statuses[f].ok);
+  } else if (!fOk && (f === "7" || f === "18")) {
+    // 7 = EN_STATUS_TRANSACTION_REJECT (SmsPlus OK without SIGTRAN), 18 = TRANSMIT
+    fOk = true;
+  }
+
+  // Check if any rule in {RuleID=>ActionID} performed Reject(3) / RejectAndAlarm(4) / Suppress(5)
+  const rulesBlocked = hasBlockingSmsfwAction(rulesStr);
+  return rOk && cOk && fOk && !rulesBlocked;
+}
+
+function hasBlockingSmsfwAction(rulesStr) {
+  const s = String(rulesStr || "").trim();
+  if (!s || s === "{}") return false;
+  const matches = s.matchAll(/(\d+)\s*=>\s*(\d+)/g);
+  for (const m of matches) {
+    const act = m[2];
+    if (act === "3" || act === "4" || act === "5") return true;
+  }
+  return false;
+}
+
+function decodeSmsfwRulesMap(rulesStr) {
+  const s = String(rulesStr || "").trim();
+  if (!s || s === "{}") return "Правила не срабатывали ({})";
+  const matches = Array.from(s.matchAll(/(\d+)\s*=>\s*(\d+)/g));
+  if (matches.length === 0) return s;
+
+  const actNames = { "0": "Allow", "1": "Report", "2": "Alarm", "3": "Reject", "4": "RejectAndAlarm", "5": "Suppress" };
+  return matches.map(m => {
+    const rId = m[1];
+    const aId = m[2];
+    const rDesc = (gConfig && gConfig.smsfw_rules && gConfig.smsfw_rules[rId]) ? gConfig.smsfw_rules[rId] : `Rule #${rId}`;
+    const aName = actNames[aId] || `Action ${aId}`;
+    return `#${rId} [${aName}] → ${rDesc}`;
+  }).join("; ");
+}
+
+function tryDecodeHexText(val) {
+  const s = String(val || "").replace(/^"|"$/g, "").trim();
+  if (!s) return null;
+  if (/^[0-9a-fA-F]{4,}$/.test(s) && s.length % 2 === 0) {
+    try {
+      const bytes = [];
+      for (let i = 0; i < s.length; i += 2) {
+        bytes.push(parseInt(s.substr(i, 2), 16));
+      }
+      const decoded = new TextDecoder("utf-8", { fatal: false }).decode(new Uint8Array(bytes));
+      if (/^[\x20-\x7E\u0400-\u04FF\s]+$/.test(decoded)) {
+        return `"${decoded}" (hex)`;
+      }
+    } catch (_) {}
+  }
+  return null;
 }
 
 function isMsgwLineSuccess(eventType, statusCode) {
@@ -440,14 +498,20 @@ function resolveSessionStatus(session) {
     if (mtLines.length > 0) {
       // Track latest delivery attempt per segment/part
       const partOutcomes = new Map();
+      let anyTransmit = false;
       mtLines.forEach(l => {
         const partKey = `${l.partNum || "1"}/${l.totalParts || "1"}`;
         partOutcomes.set(partKey, l.isSuccess);
+        if (String(l.finalCode || "").trim() === "18") anyTransmit = true;
       });
       const allPartsDelivered = Array.from(partOutcomes.values()).every(Boolean);
       if (allPartsDelivered) {
-        session.status = "delivered";
-        session.hadRetries = hadErrors;
+        if (anyTransmit && mtLines[mtLines.length - 1].finalCode === "18") {
+          session.status = "accepted";
+        } else {
+          session.status = "delivered";
+          session.hadRetries = hadErrors;
+        }
         return;
       }
       session.status = "error";
@@ -534,7 +598,13 @@ function parseCdrText() {
       trimmed = grepMatch[2].trim();
     }
 
-    const tokens = trimmed.split(delim);
+    // Auto-detect line delimiter (supports pipe '|' and PROTEI default semicolon ';')
+    let lineDelim = delim;
+    if (trimmed.split(delim).length < 4 && trimmed.split(";").length >= 8) {
+      lineDelim = ";";
+    }
+
+    const tokens = trimmed.split(lineDelim);
     const formatType = detectLineFormat(tokens, trimmed);
     const schemaFields = (gConfig.profiles && gConfig.profiles[formatType]) 
       ? gConfig.profiles[formatType].fields 
@@ -565,8 +635,9 @@ function parseCdrText() {
       const partNum = tokens[32] || "1";
       const netRef = tokens[33] || "";
       const finalCode = tokens[34] || resultCode;
+      const rulesStr = tokens[8] || "{}";
 
-      const isOk = isSmsfwLineSuccess(resultCode, reasonCode, finalCode);
+      const isOk = isSmsfwLineSuccess(resultCode, reasonCode, finalCode, rulesStr);
 
       lineObj = {
         lineIndex: lineIdx + 1,
@@ -584,7 +655,9 @@ function parseCdrText() {
         destAddr: destMsisdn || target,
         imsi,
         statusCode: !isNeutralOrOkCode(resultCode) ? resultCode : (!isNeutralOrOkCode(reasonCode) ? reasonCode : finalCode),
-        statusCodeDesc: getGsmErrorMessage(resultCode, reasonCode, finalCode),
+        statusCodeDesc: getGsmErrorMessage(resultCode, reasonCode, finalCode, rulesStr),
+        finalCode,
+        rulesStr,
         tpMr,
         totalParts,
         partNum,
@@ -838,22 +911,34 @@ function getSmppStatusDescription(val, eventType = null) {
   return `Код статуса: ${strVal}`;
 }
 
-function getGsmErrorMessage(resCode, causeCode, finalCode = "0") {
+function getGsmErrorMessage(resCode, causeCode, finalCode = "0", rulesStr = "") {
   const r = String(resCode ?? "0").trim();
   const c = String(causeCode ?? "0").trim();
   const f = String(finalCode ?? "0").trim();
 
-  if (isSmsfwLineSuccess(r, c, f)) {
+  if (isSmsfwLineSuccess(r, c, f, rulesStr)) {
+    if (f === "7") return "EN_STATUS_TRANSACTION_REJECT (7): Успешно для SmsPlus без SIGTRAN";
+    if (f === "18") return "EN_STATUS_TRANSACTION_TRANSMIT (18): Транзакция в процессе передачи";
     if (r.toLowerCase() === "alarm" || r === "2") return "Пропущено с тревогой (Alarm)";
     return "Успешно / Разрешено (OK)";
   }
 
-  const errKey = !isNeutralOrOkCode(r) ? r : (!isNeutralOrOkCode(c) ? c : f);
-  if (gConfig && gConfig.gsm_map_errors && gConfig.gsm_map_errors[errKey]) {
-    return `${errKey}: ${gConfig.gsm_map_errors[errKey]}`;
+  if (hasBlockingSmsfwAction(rulesStr)) {
+    return `Заблокировано правилом: ${decodeSmsfwRulesMap(rulesStr)}`;
   }
 
-  return `Результат: ${r}${!isNeutralOrOkCode(c) ? ' / Причина: ' + c : ''}${!isNeutralOrOkCode(f) && f !== r ? ' / Итог: ' + f : ''}`;
+  if (!isNeutralOrOkCode(r) && gConfig && gConfig.gsm_map_errors && gConfig.gsm_map_errors[r]) {
+    return `${r}: ${gConfig.gsm_map_errors[r]}`;
+  }
+  if (!isNeutralOrOkCode(c) && gConfig && gConfig.gsm_map_errors && gConfig.gsm_map_errors[c]) {
+    return `${c}: ${gConfig.gsm_map_errors[c]}`;
+  }
+  if (!isNeutralOrOkCode(f) && gConfig && gConfig.smsfw_transaction_statuses && gConfig.smsfw_transaction_statuses[f]) {
+    const st = gConfig.smsfw_transaction_statuses[f];
+    return `${f} (${st.code}): ${st.desc}`;
+  }
+
+  return `Результат: ${r}${!isNeutralOrOkCode(c) ? ' / Причина: ' + c : ''}${!isNeutralOrOkCode(f) && f !== r ? ' / TransactionStatus: ' + f : ''}`;
 }
 
 function decodeFieldValue(formatType, fieldIndex, val, lineObj = null) {
@@ -873,10 +958,13 @@ function decodeFieldValue(formatType, fieldIndex, val, lineObj = null) {
     if (fieldIndex === 3 || fieldIndex === 4 || fieldIndex === 5 || fieldIndex === 20 || fieldIndex === 23) {
       return formatPhoneNumber(sVal);
     }
-    if (fieldIndex === 6 || fieldIndex === 18) {
+    if (fieldIndex === 6 || fieldIndex === 9 || fieldIndex === 18) {
       return sVal.length === 15 ? formatImsi(sVal) : formatPhoneNumber(sVal);
     }
-    if (fieldIndex === 10 || fieldIndex === 11 || fieldIndex === 34) {
+    if (fieldIndex === 8) {
+      return decodeSmsfwRulesMap(sVal);
+    }
+    if (fieldIndex === 10 || fieldIndex === 11) {
       if (isNeutralOrOkCode(sVal)) {
         return sVal.toLowerCase() === "ffffffff" || sVal === "-1"
           ? "Ошибки отсутствуют / Не задано"
@@ -890,18 +978,23 @@ function decodeFieldValue(formatType, fieldIndex, val, lineObj = null) {
       if (sVal === "HPLMN") return "HPLMN (Своя домашняя сеть)";
       if (sVal === "VPLMN") return "VPLMN (Роуминговая сеть)";
     }
-    if (fieldIndex === 15) {
-      if (sVal === "0") return "Правило / Профиль #0 (Default)";
-      return `Правило / Политика SMSFW #${sVal} (идентификатор правила обработки)`;
+    if (fieldIndex === 14) {
+      const hexDecoded = tryDecodeHexText(sVal);
+      if (hexDecoded) return hexDecoded;
     }
-    if (fieldIndex === 24) {
-      if (sVal === "0") return "0: TON Unknown / PID 0";
+    if (fieldIndex === 15) {
+      if (sVal === "0") return "0 (Default / не задано)";
+      return `Параметр / Длина: ${sVal}`;
+    }
+    if (fieldIndex === 24 || fieldIndex === 27) {
+      if (sVal === "0") return "0: TON Unknown";
       if (sVal === "1") return "1: TON International";
       if (sVal === "2") return "2: TON National";
-      if (sVal === "5") return "5: TON Alphanumeric (SM_OA_TON — буквенный отправитель)";
+      if (sVal === "5") return "5: TON Alphanumeric (буквенный отправитель)";
     }
-    if (fieldIndex === 25) {
-      if (sVal === "0") return "0: GSM 7-bit (Default Alphabet) / PID 0";
+    if (fieldIndex === 25 || fieldIndex === 28) {
+      if (sVal === "0") return "0: Unknown / Default";
+      if (sVal === "1") return "1: ISDN / E.164 (или GSM 7-bit)";
       if (sVal === "8") return "8: UCS2 / UTF-16 (Unicode)";
       if (sVal === "4") return "4: 8-bit Binary";
     }
@@ -910,7 +1003,21 @@ function decodeFieldValue(formatType, fieldIndex, val, lineObj = null) {
     }
     if (fieldIndex === 33) {
       if (sVal.toLowerCase() === "ffffffff") return "ffffffff (Не задан / Без привязки)";
-      return `Dialog / Network Ref: ${sVal}`;
+      return `TID_B / Dialog Ref: ${sVal}`;
+    }
+    if (fieldIndex === 34) {
+      if (gConfig && gConfig.smsfw_transaction_statuses && gConfig.smsfw_transaction_statuses[sVal]) {
+        const st = gConfig.smsfw_transaction_statuses[sVal];
+        return `${st.code}: ${st.desc}`;
+      }
+      if (isNeutralOrOkCode(sVal)) {
+        return sVal.toLowerCase() === "ffffffff" || sVal === "-1"
+          ? "Ошибки отсутствуют / Не задано"
+          : "EN_STATUS_TRANSACTION_OK: Успешно (0)";
+      }
+      if (gConfig && gConfig.gsm_map_errors && gConfig.gsm_map_errors[sVal]) {
+        return gConfig.gsm_map_errors[sVal];
+      }
     }
     // Avoid confusing structural numbers (seq, length, part_num, pid) with error codes
     return sVal;
@@ -1117,8 +1224,16 @@ function getTokenCssClass(formatType, fIdx, val, lineObj = null) {
     if (fIdx === 5 || fIdx === 12) return "tok-source";
     if (fIdx === 20) return "tok-phone";
     if (fIdx === 6 || fIdx === 18) return "tok-id";
-    if (fIdx === 10 || fIdx === 11 || fIdx === 34) {
+    if (fIdx === 8) {
+      if (hasBlockingSmsfwAction(strVal)) return "tok-status-err";
+      return (strVal && strVal !== "{}") ? "tok-account" : "tok-muted";
+    }
+    if (fIdx === 10 || fIdx === 11) {
       return isNeutralOrOkCode(strVal) ? "tok-status-ok" : "tok-status-err";
+    }
+    if (fIdx === 34) {
+      if (isNeutralOrOkCode(strVal) || strVal === "7" || strVal === "18") return "tok-status-ok";
+      return "tok-status-err";
     }
     if (fIdx === 13 || fIdx === 15) return "tok-account";
     if (fIdx === 16 || fIdx === 17) return "tok-session";
@@ -1489,6 +1604,19 @@ function renderReferenceTables() {
     }
   }
 
+  // PROTEI SMSFW TransactionStatus (Table 56)
+  if (elSmsfwTxStatusTable) {
+    const txTbody = elSmsfwTxStatusTable.querySelector("tbody");
+    txTbody.innerHTML = "";
+    if (gConfig.smsfw_transaction_statuses) {
+      Object.entries(gConfig.smsfw_transaction_statuses).forEach(([k, st]) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><b>${escapeHtml(k)}</b></td><td><code style="color:${st.ok ? 'var(--success)' : 'var(--accent)'}">${escapeHtml(st.code)}</code></td><td>${escapeHtml(st.desc)}</td>`;
+        txTbody.appendChild(tr);
+      });
+    }
+  }
+
   // GSM MAP Errors
   const gsmTbody = elGsmErrorsTable.querySelector("tbody");
   gsmTbody.innerHTML = "";
@@ -1509,6 +1637,19 @@ function renderReferenceTables() {
       tr.innerHTML = `<td><b>${escapeHtml(decCode)}</b></td><td><code style="color:var(--accent)">${escapeHtml(e.code)}</code></td><td><b>${escapeHtml(e.name)}</b>: ${escapeHtml(e.desc)}</td>`;
       smppTbody.appendChild(tr);
     });
+  }
+
+  // PROTEI SMSFW Rules (Table 58, ID 1..118)
+  if (elSmsfwRulesTable) {
+    const rulesTbody = elSmsfwRulesTable.querySelector("tbody");
+    rulesTbody.innerHTML = "";
+    if (gConfig.smsfw_rules) {
+      Object.entries(gConfig.smsfw_rules).forEach(([id, desc]) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><b>#${escapeHtml(id)}</b></td><td>${escapeHtml(desc)}</td>`;
+        rulesTbody.appendChild(tr);
+      });
+    }
   }
 }
 
