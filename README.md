@@ -21,7 +21,11 @@ url: https://ddunaev247.github.io/CDR_IDE/
 ## 🌐 Онлайн-версия (GitHub Pages) и локальный запуск
 
 - **GitHub Pages:** `https://ddunaev247.github.io/CDR_IDE/` (статическая клиентская версия, работает полностью автономно в браузере).
-- **Локальный запуск:**
+- **Standalone EXE для Windows (`CDR_IDE.exe`, ~181 КБ):**
+  1. Скачайте и запустите [**`CDR_IDE.exe`**](CDR_IDE.exe) — Python и внешние библиотеки не требуются, все ресурсы (`index.html`, `app.js`, `style.css`, `default_schema.json`) вшиты внутрь файла.
+  2. Собран нативным системным компилятором Windows `.NET Framework 4.x` (`csc.exe`) из открытого исходника [`launcher/CdrIdeLauncher.cs`](launcher/CdrIdeLauncher.cs) — без PyInstaller, UPX и распаковки во временные каталоги `%TEMP%`, с привязкой строго к `127.0.0.1`.
+  3. При желании `.exe` можно в один клик пересобрать локально на рабочем ПК скриптом [**`build_exe.bat`**](build_exe.bat).
+- **Запуск из исходников на Python:**
   1. Дважды кликните по файлу [**`run.bat`**](run.bat) (или выполните в терминале `python server.py`).
   2. Приложение откроется в отдельном окне по адресу `http://127.0.0.1:8765`.
 
