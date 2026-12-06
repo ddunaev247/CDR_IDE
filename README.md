@@ -21,13 +21,14 @@ url: https://ddunaev247.github.io/CDR_IDE/
 ## 🌐 Онлайн-версия (GitHub Pages) и локальный запуск
 
 - **GitHub Pages:** `https://ddunaev247.github.io/CDR_IDE/` (статическая клиентская версия, работает полностью автономно в браузере).
-- **Standalone EXE для Windows (`CDR_IDE.exe`, ~181 КБ):**
-  1. Скачайте и запустите [**`CDR_IDE.exe`**](CDR_IDE.exe) — Python и внешние библиотеки не требуются, все ресурсы (`index.html`, `app.js`, `style.css`, `default_schema.json`) вшиты внутрь файла.
-  2. Собран нативным системным компилятором Windows `.NET Framework 4.x` (`csc.exe`) из открытого исходника [`launcher/CdrIdeLauncher.cs`](launcher/CdrIdeLauncher.cs) — без PyInstaller, UPX и распаковки во временные каталоги `%TEMP%`, с привязкой строго к `127.0.0.1`.
-  3. При желании `.exe` можно в один клик пересобрать локально на рабочем ПК скриптом [**`build_exe.bat`**](build_exe.bat).
+- **Автономный offline-файл без `.exe` ([`CDR_IDE_offline.html`](CDR_IDE_offline.html), ~160 КБ):**
+  1. Скачайте **`CDR_IDE_offline.html`** и откройте двойным кликом в любом современном браузере (`file://`) — Python, локальный сервер, установка и права администратора не требуются.
+  2. Все ресурсы (`index.html`, `style.css`, `app.js`, `default_schema.json`) вшиты в один HTML-файл без внешних запросов (`connect-src 'none'` в CSP), поэтому корпоративные антивирусы, SmartScreen и сетевые фильтры не блокируют скачивание и запуск (в отличие от неподписанных `.exe`).
+  3. Пересобрать автономный файл из исходников можно командой `python build_standalone.py` ([`build_standalone.py`](build_standalone.py)).
 - **Запуск из исходников на Python:**
   1. Дважды кликните по файлу [**`run.bat`**](run.bat) (или выполните в терминале `python server.py`).
   2. Приложение откроется в отдельном окне по адресу `http://127.0.0.1:8765`.
+  3. Если на вашем ПК разрешена локальная сборка `.exe` и нужен отдельный лаунчер, можно локально запустить [`build_exe.bat`](build_exe.bat) (`csc.exe` + [`launcher/CdrIdeLauncher.cs`](launcher/CdrIdeLauncher.cs)); готовый бинарник в репозиторий не коммитится.
 
 ---
 

@@ -297,8 +297,26 @@ function switchView(viewName) {
   renderActiveView();
 }
 
-// Load Schema & Dictionaries (Local API or Static GitHub Pages Fallback)
+// Load Schema & Dictionaries (Embedded Offline, Local API, or Static GitHub Pages)
+function readEmbeddedSchema() {
+  const el = document.getElementById("cdrEmbeddedSchema");
+  if (!el || !el.textContent) return null;
+  try {
+    return JSON.parse(el.textContent);
+  } catch (err) {
+    console.error("Ошибка разбора встроенной схемы:", err);
+    return null;
+  }
+}
+
 async function loadConfig() {
+  const embedded = readEmbeddedSchema();
+  if (embedded) {
+    gConfig = embedded;
+    gHasBackendApi = false;
+    return;
+  }
+
   const fetchOpts = { cache: "no-store", credentials: "omit", mode: "same-origin" };
   const isLocalHost = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
 
@@ -1757,7 +1775,10 @@ async function saveConfig() {
 async function resetConfig() {
   if (confirm("Сбросить конфигурацию к заводским настройкам?")) {
     try {
-      if (gHasBackendApi) {
+      const embedded = readEmbeddedSchema();
+      if (embedded && !gHasBackendApi) {
+        gConfig = embedded;
+      } else if (gHasBackendApi) {
         const res = await fetch("api/config/reset", { method: "POST" });
         gConfig = await res.json();
       } else {
