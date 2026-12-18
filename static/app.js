@@ -79,6 +79,7 @@ const elTabPaneSchema = document.getElementById("tabPaneSchema");
 const elRefFilterInput = document.getElementById("refFilterInput");
 const elSmsfwActionsTable = document.getElementById("smsfwActionsTable");
 const elSmsfwTxStatusTable = document.getElementById("smsfwTxStatusTable");
+const elDbcdrStatusesTable = document.getElementById("dbcdrStatusesTable");
 const elSmsfwRulesTable = document.getElementById("smsfwRulesTable");
 const elGsmErrorsTable = document.getElementById("gsmErrorsTable");
 const elSmppErrorsTable = document.getElementById("smppErrorsTable");
@@ -399,6 +400,7 @@ function detectLineFormat(tokens, raw) {
   // If user selected explicit profile
   if (gActiveProfileKey === "msgw") return "msgw";
   if (gActiveProfileKey === "smsfw") return "smsfw";
+  if (gActiveProfileKey === "dbcdr") return "dbcdr";
 
   // Auto-detect based on signature
   // SMSFW signature: token[0] has ISO date "YYYY-MM-DD HH:mm:ss" and token[1] is OUT or IN
@@ -408,6 +410,16 @@ function detectLineFormat(tokens, raw) {
     const t2 = tokens[2].trim();
     if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}/.test(t0) && (t1 === "OUT" || t1 === "IN" || t2 === "SRI" || t2.includes("FSM"))) {
       return "smsfw";
+    }
+  }
+
+  // DBCDR signature: token[0] is short status (2,3,14,257..519), token[1] is 14-digit YYYYMMDDHHmmss, token[2] is empty or 14-digit timestamp
+  if (tokens.length >= 20) {
+    const t0 = tokens[0].trim();
+    const t1 = tokens[1].trim();
+    const t2 = tokens[2].trim();
+    if (/^\d{1,4}$/.test(t0) && /^\d{14}$/.test(t1) && (t2 === "" || /^\d{14}$/.test(t2))) {
+      return "dbcdr";
     }
   }
 
@@ -494,6 +506,48 @@ function tryDecodeHexText(val) {
   return null;
 }
 
+function isDbcdrLineSuccess(recordStatus, errFlag, statusCode12, reasonCode13) {
+  const rs = String(recordStatus ?? "").trim();
+  if (gConfig && gConfig.dbcdr_statuses && gConfig.dbcdr_statuses[rs]) {
+    if (!gConfig.dbcdr_statuses[rs].ok) return false;
+  } else if (rs === "3" || rs === "14" || rs === "259" || rs === "515" || rs === "519") {
+    return false;
+  }
+  if (String(errFlag ?? "0").trim() === "1") return false;
+  if (String(statusCode12 ?? "0").trim() === "3") return false;
+  if (!isNeutralOrOkCode(reasonCode13)) return false;
+  return true;
+}
+
+function getDbcdrStatusDescription(recordStatus, errFlag, statusCode12, reasonCode13) {
+  const rs = String(recordStatus ?? "").trim();
+  const s12 = String(statusCode12 ?? "0").trim();
+  const r13 = String(reasonCode13 ?? "0").trim();
+  const stMeta = (gConfig && gConfig.dbcdr_statuses && gConfig.dbcdr_statuses[rs]) ? gConfig.dbcdr_statuses[rs] : null;
+
+  if (isDbcdrLineSuccess(rs, errFlag, s12, r13)) {
+    return stMeta ? `${stMeta.code}: ${stMeta.desc}` : `Успешно (${rs})`;
+  }
+
+  let reasonDesc = "";
+  if (!isNeutralOrOkCode(r13)) {
+    if (gConfig && gConfig.gsm_map_errors && gConfig.gsm_map_errors[r13]) {
+      reasonDesc = gConfig.gsm_map_errors[r13];
+    } else if (gConfig && gConfig.smpp_errors && gConfig.smpp_errors[r13]) {
+      const e = gConfig.smpp_errors[r13];
+      reasonDesc = `${e.code}: ${e.name}`;
+    } else {
+      reasonDesc = `Причина #${r13}`;
+    }
+  }
+
+  const edrPair = `${s12 || "0"}:${r13 || "0"}`;
+  if (reasonDesc) {
+    return `[${edrPair}] ${reasonDesc}`;
+  }
+  return stMeta ? `${stMeta.code}: ${stMeta.desc}` : `Ошибка доставки (${rs}, ${edrPair})`;
+}
+
 function isMsgwLineSuccess(eventType, statusCode) {
   const s = String(statusCode ?? "").trim().toLowerCase();
   const ev = String(eventType ?? "").trim();
@@ -547,6 +601,20 @@ function resolveSessionStatus(session) {
     // Only SRI lines present
     const lastSri = session.lines[session.lines.length - 1];
     session.status = (lastSri && !lastSri.isSuccess) ? "error" : "accepted";
+    return;
+  }
+
+  if (session.formatType === "dbcdr") {
+    const allOk = session.lines.every(l => l.isSuccess);
+    const hasDelivered = session.lines.some(l => l.isSuccess && (l.eventType === "2" || l.isDlr));
+    if (allOk) {
+      session.status = hasDelivered ? "delivered" : "accepted";
+    } else if (hasDelivered) {
+      session.status = "delivered";
+      session.hadRetries = true;
+    } else {
+      session.status = "error";
+    }
     return;
   }
 
@@ -684,6 +752,67 @@ function parseCdrText() {
         isDeliver: operation.includes("MT_FSM") || operation.includes("MO_FSM"),
         isSuccess: isOk
       };
+    } else if (formatType === "dbcdr") {
+      // DBCDR / EDR Layout (23 fields)
+      const recordStatus = (tokens[0] || "").trim();
+      const submitTime = (tokens[1] || "").trim();
+      const finalTime = (tokens[2] || "").trim();
+      const msgId = (tokens[3] || "").trim();
+      const rawSource = (tokens[6] || "").trim();
+      const rawDest = (tokens[9] || "").trim();
+      const errFlag = (tokens[10] || "0").trim();
+      const statusCode12 = (tokens[11] || "0").trim();
+      const reasonCode13 = (tokens[12] || "0").trim();
+      const retryCount = (tokens[14] || "0").trim();
+      const mscGt = (tokens[16] || "").trim();
+      const msgLen = (tokens[18] || "0").trim();
+      const partInfo = (tokens[19] || "").trim();
+      const isDlr = (tokens[21] || "0").trim() === "1";
+      const smsText = tokens[22] || "";
+
+      const partMatch = partInfo.match(/^(\d+)\/(\d+)\s*\(([^)]+)\)/);
+      const partNum = partMatch ? partMatch[1] : "1";
+      const totalParts = partMatch ? partMatch[2] : "1";
+      const tpMr = partMatch ? partMatch[3] : "";
+
+      const canonSource = isDlr ? rawDest : rawSource;
+      const canonDest = isDlr ? rawSource : rawDest;
+      const isOk = isDbcdrLineSuccess(recordStatus, errFlag, statusCode12, reasonCode13);
+      const activeTs = finalTime || submitTime;
+
+      lineObj = {
+        lineIndex: lineIdx + 1,
+        formatType: "dbcdr",
+        logSourceFile,
+        raw: trimmed,
+        tokens,
+        timestamp: submitTime,
+        finalTime,
+        formattedTime: formatCompactTimestamp(submitTime),
+        formattedFinalTime: finalTime ? formatCompactTimestamp(finalTime) : "",
+        parsedDate: parseCompactDate(submitTime),
+        parsedFinalDate: finalTime ? parseCompactDate(finalTime) : null,
+        eventType: recordStatus,
+        sourceAddr: canonSource,
+        destAddr: canonDest,
+        rawSource,
+        rawDest,
+        mscGt,
+        retryCount,
+        msgLen,
+        smsText,
+        isDlr,
+        errFlag,
+        statusCode: !isNeutralOrOkCode(reasonCode13) ? `${statusCode12}:${reasonCode13}` : recordStatus,
+        statusCodeDesc: getDbcdrStatusDescription(recordStatus, errFlag, statusCode12, reasonCode13),
+        sessionId: msgId,
+        tpMr,
+        totalParts,
+        partNum,
+        isSubmit: recordStatus === "257" || recordStatus === "258" || recordStatus === "513" || recordStatus === "514",
+        isDeliver: recordStatus === "2" || isDlr,
+        isSuccess: isOk
+      };
     } else {
       // MSGW Layout
       const smscId = tokens[0] || "";
@@ -761,6 +890,12 @@ function parseCdrText() {
       } else {
         groupKey = `smsfw_${lineObj.lineIndex}_${phoneKey}`;
       }
+    } else if (formatType === "dbcdr") {
+      if (lineObj.tpMr) {
+        groupKey = `dbcdr_${lineObj.sourceAddr}_${lineObj.destAddr}_${lineObj.timestamp}_ref_${lineObj.tpMr}`;
+      } else {
+        groupKey = `dbcdr_${lineObj.sourceAddr}_${lineObj.destAddr}_${lineObj.timestamp}_${lineObj.finalTime || "open"}`;
+      }
     } else {
       // MSGW grouping: sessionId or source+dest+window
       groupKey = lineObj.sessionId && lineObj.sessionId !== "-" 
@@ -804,10 +939,12 @@ function parseCdrText() {
       const first = session.lines[0];
       const last = session.lines[session.lines.length - 1];
       session.startTime = first.formattedTime;
-      session.endTime = last.formattedTime;
+      session.endTime = last.formattedFinalTime || last.formattedTime;
 
-      if (first.parsedDate && last.parsedDate) {
-        session.durationMs = Math.max(0, last.parsedDate.getTime() - first.parsedDate.getTime());
+      const startDt = first.parsedDate;
+      const endDt = last.parsedFinalDate || last.parsedDate;
+      if (startDt && endDt) {
+        session.durationMs = Math.max(0, endDt.getTime() - startDt.getTime());
       }
     }
 
@@ -1039,6 +1176,62 @@ function decodeFieldValue(formatType, fieldIndex, val, lineObj = null) {
     }
     // Avoid confusing structural numbers (seq, length, part_num, pid) with error codes
     return sVal;
+  } else if (formatType === "dbcdr") {
+    if (fieldIndex === 0) {
+      if (gConfig && gConfig.dbcdr_statuses && gConfig.dbcdr_statuses[sVal]) {
+        const st = gConfig.dbcdr_statuses[sVal];
+        return `${st.code}: ${st.desc}`;
+      }
+      return sVal;
+    }
+    if (fieldIndex === 1 || fieldIndex === 2) {
+      return formatCompactTimestamp(sVal);
+    }
+    if (fieldIndex === 4 || fieldIndex === 7) {
+      if (sVal === "0") return "0: TON Unknown";
+      if (sVal === "1") return "1: TON International";
+      if (sVal === "2") return "2: TON National";
+      if (sVal === "5") return "5: TON Alphanumeric (буквенный отправитель)";
+    }
+    if (fieldIndex === 5 || fieldIndex === 8) {
+      if (sVal === "0") return "0: Unknown / Default";
+      if (sVal === "1") return "1: ISDN / E.164";
+    }
+    if (fieldIndex === 6 || fieldIndex === 9 || fieldIndex === 16) {
+      return /^\d{7,}$/.test(sVal) ? formatPhoneNumber(sVal) : sVal;
+    }
+    if (fieldIndex === 10) {
+      return sVal === "1" ? "1: Есть ошибка доставки" : "0: Без ошибки";
+    }
+    if (fieldIndex === 11) {
+      if (sVal === "0") return "0: Успешно / Класс 0";
+      if (sVal === "3") return "3: Ошибка доставки (класс 3:XX)";
+      if (gConfig && gConfig.dbcdr_statuses && gConfig.dbcdr_statuses[sVal]) {
+        return `${gConfig.dbcdr_statuses[sVal].code}: ${gConfig.dbcdr_statuses[sVal].desc}`;
+      }
+    }
+    if (fieldIndex === 12) {
+      if (isNeutralOrOkCode(sVal)) return "0: Без причины / Успешно";
+      if (gConfig && gConfig.gsm_map_errors && gConfig.gsm_map_errors[sVal]) {
+        return `${sVal}: ${gConfig.gsm_map_errors[sVal]}`;
+      }
+      if (gConfig && gConfig.smpp_errors && gConfig.smpp_errors[sVal]) {
+        const e = gConfig.smpp_errors[sVal];
+        return `${e.code}: ${e.name}`;
+      }
+    }
+    if (fieldIndex === 19) {
+      const m = sVal.match(/^(\d+)\/(\d+)\s*\(([^)]+)\)/);
+      if (m) return `Часть ${m[1]} из ${m[2]}, TP-MR Ref: ${m[3]}`;
+    }
+    if (fieldIndex === 21) {
+      return sVal === "1" ? "1: Отчёт о доставке (DLR)" : "0: Обычное сообщение";
+    }
+    if (fieldIndex === 22) {
+      const hexDecoded = tryDecodeHexText(sVal);
+      if (hexDecoded) return hexDecoded;
+    }
+    return sVal;
   } else {
     // MSGW
     if (fieldIndex === 2) return formatCompactTimestamp(sVal);
@@ -1178,6 +1371,12 @@ function renderSmartView() {
       if (lineObj.formatType === "smsfw") {
         if (lineObj.operation === "SRI") { pduClass = "sri"; pduText = "SRI"; }
         else if (lineObj.operation.includes("MT_FSM")) { pduClass = "mt_fsm"; pduText = `MT Part ${lineObj.partNum}/${lineObj.totalParts}`; }
+      } else if (lineObj.formatType === "dbcdr") {
+        if (lineObj.isDlr) { pduClass = "deliver"; pduText = "DLR"; }
+        else if (lineObj.totalParts && lineObj.totalParts !== "1") { pduClass = lineObj.isSuccess ? "mt_fsm" : "submit"; pduText = `${lineObj.isSuccess ? "OK" : "FAIL"} ${lineObj.partNum}/${lineObj.totalParts}`; }
+        else if (lineObj.eventType === "2") { pduClass = "deliver"; pduText = "DELIVERED"; }
+        else if (!lineObj.isSuccess) { pduClass = "submit"; pduText = `FAIL (${lineObj.eventType})`; }
+        else { pduClass = "sri"; pduText = `CDR ${lineObj.eventType}`; }
       } else {
         pduClass = lineObj.isSubmit ? "submit" : "deliver";
         pduText = lineObj.isSubmit ? "SUBMIT" : "DELIVER";
@@ -1257,6 +1456,21 @@ function getTokenCssClass(formatType, fIdx, val, lineObj = null) {
     if (fIdx === 16 || fIdx === 17) return "tok-session";
     if (fIdx === 30) return "tok-id";
     return "tok-muted";
+  } else if (formatType === "dbcdr") {
+    if (fIdx === 0) return (lineObj && lineObj.isSuccess) ? "tok-status-ok" : "tok-status-err";
+    if (fIdx === 1 || fIdx === 2) return "tok-time";
+    if (fIdx === 3) return "tok-session";
+    if (fIdx === 6) return "tok-source";
+    if (fIdx === 9) return "tok-phone";
+    if (fIdx === 10 || fIdx === 11 || fIdx === 12) {
+      if (fIdx === 11 && strVal === "3") return "tok-status-err";
+      return isNeutralOrOkCode(strVal) ? "tok-status-ok" : "tok-status-err";
+    }
+    if (fIdx === 16) return "tok-node";
+    if (fIdx === 19) return "tok-id";
+    if (fIdx === 21) return strVal === "1" ? "tok-type" : "tok-muted";
+    if (fIdx === 22) return "tok-account";
+    return "tok-muted";
   } else {
     // MSGW
     if (fIdx === 0) return "tok-node";
@@ -1314,6 +1528,12 @@ function renderGroupedView() {
           stepTitle = `📨 Шаг ${idx + 1}: Операция ${escapeHtml(line.operation || 'SMSFW')}`;
           stepDetails = `Результат: <b class="${line.isSuccess ? 'text-success' : 'text-danger'}">${escapeHtml(line.statusCodeDesc)}</b>`;
         }
+      } else if (line.formatType === "dbcdr") {
+        const partLabel = (line.totalParts && line.totalParts !== "1") ? ` — Часть ${escapeHtml(line.partNum)} из ${escapeHtml(line.totalParts)}` : "";
+        stepTitle = line.isDlr
+          ? `📬 Шаг ${idx + 1}: Отчёт о доставке (DLR)${partLabel}`
+          : `📨 Шаг ${idx + 1}: Запись DBCDR (Статус ${escapeHtml(line.eventType)})${partLabel}`;
+        stepDetails = `${line.mscGt ? `MSC: <b>${escapeHtml(line.mscGt)}</b> | ` : ''}${line.tpMr ? `TP-MR: <b>${escapeHtml(line.tpMr)}</b> | ` : ''}Итог: <b class="${line.isSuccess ? 'text-success' : 'text-danger'}">${escapeHtml(line.statusCodeDesc)}</b>${line.smsText ? `<br><span style="color:var(--text-dim);">Текст: ${escapeHtml(line.smsText)}</span>` : ''}`;
       } else {
         if (line.isSubmit) {
           stepTitle = "📤 Шаг 1: Запрос на отправку SMS (SUBMIT_SM)";
@@ -1666,6 +1886,19 @@ function renderReferenceTables() {
         const tr = document.createElement("tr");
         tr.innerHTML = `<td><b>#${escapeHtml(id)}</b></td><td>${escapeHtml(desc)}</td>`;
         rulesTbody.appendChild(tr);
+      });
+    }
+  }
+
+  // DBCDR / EDR Statuses
+  if (elDbcdrStatusesTable) {
+    const dbTbody = elDbcdrStatusesTable.querySelector("tbody");
+    dbTbody.innerHTML = "";
+    if (gConfig.dbcdr_statuses) {
+      Object.entries(gConfig.dbcdr_statuses).forEach(([k, st]) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><b>${escapeHtml(k)}</b></td><td><code style="color:${st.ok ? 'var(--success)' : 'var(--accent)'}">${escapeHtml(st.code)}</code></td><td>${escapeHtml(st.desc)}</td>`;
+        dbTbody.appendChild(tr);
       });
     }
   }

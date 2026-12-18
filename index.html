@@ -25,7 +25,7 @@
         </div>
         <div class="brand-text">
           <span class="brand-title">CDR SMS Inspector</span>
-          <span class="brand-badge">MSGW & SMSFW</span>
+          <span class="brand-badge">MSGW / SMSFW / DBCDR</span>
         </div>
       </div>
 
@@ -35,9 +35,10 @@
         <div class="profile-select-wrapper" title="Формат структуры лога (автоопределение или принудительно)">
           <label for="selectProfile">Формат:</label>
           <select id="selectProfile" class="profile-select" autocomplete="off">
-            <option value="auto">⚡ Автоопределение (MSGW / SMSFW)</option>
+            <option value="auto">⚡ Автоопределение (MSGW / SMSFW / DBCDR)</option>
             <option value="msgw">MSGW (Message Gateway)</option>
             <option value="smsfw">SMSFW (SMS Firewall)</option>
+            <option value="dbcdr">DBCDR / EDR (Sorted CDR DB)</option>
           </select>
         </div>
 
@@ -168,7 +169,7 @@
           <div class="grouped-sessions-header">
             <div class="grouped-info">
               <h3>Собранные SMS сообщения</h3>
-              <p>Транзакции объединены по сквозному идентификатору (MSGW: Submit + DLR / SMSFW: SRI + сегменты MT_FSM)</p>
+              <p>Транзакции объединены по сквозному идентификатору (MSGW: Submit + DLR / SMSFW: SRI + MT_FSM / DBCDR: сессии и DLR)</p>
             </div>
             <div class="grouped-actions">
               <button class="btn btn-secondary btn-sm" id="btnExpandAllSessions">Развернуть все</button>
@@ -201,7 +202,7 @@
               <span>Редактирование сырого текста CDR лога (данные обрабатываются только в RAM и никогда не передаются по сети)</span>
               <button class="btn btn-primary btn-sm" id="btnApplyRaw">Применить изменения</button>
             </div>
-            <textarea id="rawTextArea" class="raw-textarea" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Вставьте сюда строки CDR логов MSGW или SMSFW..."></textarea>
+            <textarea id="rawTextArea" class="raw-textarea" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Вставьте сюда строки CDR логов MSGW, SMSFW или DBCDR..."></textarea>
           </div>
         </div>
 
@@ -306,6 +307,12 @@
               <h4 style="margin: 16px 0 6px 0; color:var(--accent);">Коды статусов SMPP v3.4 (command_status):</h4>
               <table class="config-table" id="smppErrorsTable">
                 <thead><tr><th style="width:70px;">Dec</th><th style="width:160px;">SMPP Символ</th><th>Описание</th></tr></thead>
+                <tbody></tbody>
+              </table>
+
+              <h4 style="margin: 16px 0 6px 0; color:var(--accent);">Статусы событий DBCDR / EDR (cdrdb, поле #0 / №12):</h4>
+              <table class="config-table" id="dbcdrStatusesTable">
+                <thead><tr><th style="width:60px;">Код</th><th style="width:240px;">Статус</th><th>Описание</th></tr></thead>
                 <tbody></tbody>
               </table>
 
